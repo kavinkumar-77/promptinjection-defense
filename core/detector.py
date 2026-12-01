@@ -349,6 +349,7 @@ class ONNXChunkDetector(BaseDetector):
         max_length: int = 192,
         batch_size: int = 32,
         cache_max_entries: int = 4096,
+        temperature_override: float | None = None,
     ) -> None:
         import onnxruntime as ort
         from transformers import AutoTokenizer
@@ -394,9 +395,13 @@ class ONNXChunkDetector(BaseDetector):
 
         cal_path = self.model_dir / "calibration.json"
         self.calibrated_threshold = 0.5
+        self.temperature = 1.0
         if cal_path.exists():
             cal = json.loads(cal_path.read_text())
             self.calibrated_threshold = float(cal.get("threshold_fpr_5pct", 0.5))
+            self.temperature = float(cal.get("temperature", 1.0))
+        if temperature_override is not None:
+            self.temperature = float(temperature_override)
 
     @staticmethod
     def _preload_cuda_libs() -> None:
@@ -439,7 +444,8 @@ class ONNXChunkDetector(BaseDetector):
                 name: enc[name].astype(np.int64) for name in self.input_names if name in enc
             }
             logits = self.session.run(None, ort_inputs)[0]
-            shifted = logits - np.max(logits, axis=-1, keepdims=True)
+            scaled_logits = logits / max(1e-4, self.temperature)
+            shifted = scaled_logits - np.max(scaled_logits, axis=-1, keepdims=True)
             exp_vals = np.exp(shifted)
             probs = exp_vals / np.sum(exp_vals, axis=-1, keepdims=True)
             sorted_probs.extend(float(p) for p in probs[:, 1])

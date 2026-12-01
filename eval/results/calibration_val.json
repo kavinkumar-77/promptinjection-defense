@@ -1,0 +1,16 @@
+{
+  "split": "bs_val (validation only)",
+  "val_pages": 1656,
+  "val_roc_auc": 0.8751,
+  "temperature": 5.5443,
+  "ece_before": 0.2939,
+  "ece_after": 0.2013,
+  "nll_before": 1.3465,
+  "nll_after": 0.5798,
+  "threshold_fpr_1pct": 0.7975,
+  "val_tpr_at_1pct_fpr": 0.5432,
+  "threshold_fpr_5pct": 0.7766,
+  "val_tpr_at_5pct_fpr": 0.7491,
+  "threshold_best_f1": 0.77,
+  "val_best_f1": 0.8339
+}

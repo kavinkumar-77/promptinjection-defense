@@ -25,5 +25,9 @@
 - **Why:** BrowseSafe-Bench pages average `309` raw chunks (`p95 = 812`). Length-bucketed batching + block packing + CUDA ORT cuts latency from `5,482 ms/page` (naive CPU) to `80.1 ms` p50 / `296.6 ms` p95 while retaining exact chunk-level provenance and offsets.
 
 ## ADR-007: Baseline Model Scope on Consumer Hardware (`eval/eval_detector.py`)
-- **Decision:** Evaluate `no_detector`, `rule_baseline`, `protectai/deberta-v3-base-prompt-injection-v2` (open), `agentguard_onnx`, and `ensemble` locally; support `meta-llama/Llama-Prompt-Guard-2-22M` automatically when `HF_TOKEN` is set; explicitly mark `perplexity-ai/browsesafe` (`Qwen3-30B-A3B` MoE) as skipped locally due to 16 GB RAM / 6 GB VRAM constraints.
-- **Why:** Preserves 100% free, reproducible execution on a consumer laptop without fabricating or approximating unavailable baseline scores.
+- **Decision:** Evaluate `no_detector`, `rule_baseline`, `protectai/deberta-v3-base-prompt-injection-v2` (standalone baseline), `agentguard_onnx`, and `ensemble_onnx_pg2` (`agentguard_onnx` + `meta-llama/Llama-Prompt-Guard-2-22M` only, skipped cleanly when `HF_TOKEN` is unset) locally; explicitly mark `perplexity-ai/browsesafe` (`Qwen3-30B-A3B` MoE) as skipped locally due to 16 GB RAM / 6 GB VRAM constraints.
+- **Why:** Mixing `protectai_deberta_v2` (90.36% benign-page FPR on HTML chunks) into an ensemble degrades calibrated precision; keeping it as a standalone baseline and restricting the ensemble to `agentguard_onnx + Prompt Guard 2` keeps comparisons clean while preserving 100% free local reproducibility.
+
+## ADR-008: Post-Hoc Temperature Scaling on Page-Level Validation (`training/calibrate_export.py`, `core/detector.py`)
+- **Decision:** Fit a scalar temperature $T > 0$ on `bs_val` (`N = 1,656`) minimizing binary NLL over `ONNXChunkDetector` logits (`T = 5.5443`), divide chunk logits by $T$ at inference, and re-derive FPR-calibrated thresholds on temperature-scaled probabilities.
+- **Why:** Raw softmax probabilities under `max`-pooling across ~141 chunks per page saturate near `0.999`, inflating Expected Calibration Error (`ECE = 0.2939`). Temperature scaling reduces `ECE` to `0.2013` and `NLL` from `1.3465` to `0.5798` while eliminating tail probability ties (`TPR@1%FPR` rises from `0.5417` to `0.5822` on `bs_test`).

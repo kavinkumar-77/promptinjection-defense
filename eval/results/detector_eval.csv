@@ -1,8 +1,8 @@
 model,status,threshold,n_pages,roc_auc,tpr_1pct_fpr,tpr_5pct_fpr,f1,precision,recall,fpr,p50_ms,p95_ms
-no_detector,OK,0.5,3680.0,0.5,0.0,0.0,0.0,0.0,0.0,0.0,21.95,64.19
-rule_baseline,OK,0.5,3680.0,0.7147,0.3788,0.3788,0.6121,0.8875,0.4671,0.0582,24.09,72.86
-protectai_deberta_v2,OK,0.5,3680.0,0.6107,0.0,0.0,0.6645,0.5095,0.955,0.9036,163.24,684.09
+no_detector,OK,0.5,3680.0,0.5,0.0,0.0,0.0,0.0,0.0,0.0,22.92,67.1
+rule_baseline,OK,0.5,3680.0,0.7147,0.3788,0.3788,0.6121,0.8875,0.4671,0.0582,25.16,76.29
+protectai_deberta_v2,OK,0.5,3680.0,0.6107,0.0,0.0,0.6645,0.5095,0.955,0.9036,165.08,692.36
 prompt_guard_2_22m,SKIPPED (gated; set HF_TOKEN after license accept),,,,,,,,,,,
 browsesafe_30b,SKIPPED (30B MoE exceeds local 6GB VRAM / 16GB RAM),,,,,,,,,,,
-agentguard_onnx,OK,0.999,3680.0,0.8787,0.5417,0.7385,0.8298,0.9354,0.7456,0.0506,80.14,296.64
-ensemble,OK,0.5,3680.0,0.8477,0.4967,0.5499,0.7354,0.6218,0.8997,0.5377,227.79,943.71
+agentguard_onnx,OK,0.7766,3680.0,0.8776,0.5822,0.7429,0.8287,0.9352,0.744,0.0506,82.55,301.1
+ensemble_onnx_pg2,SKIPPED (requires Prompt Guard 2 / HF_TOKEN),,,,,,,,,,,

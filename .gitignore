@@ -16,10 +16,12 @@ venv/
 .agents/
 skills-lock.json
 
-# Databases & local runtime state
+# Databases, datasets & local runtime state
 *.db
 *.sqlite
 *.sqlite3
+*.parquet
+*.arrow
 data/
 logs/
 .browser_session/
@@ -32,11 +34,20 @@ checkpoints/
 *.safetensors
 *.bin
 *.pt
+*.pth
+*.ckpt
+*.h5
+.cache/
 
-# Environment / secrets (never commit API keys)
+# Environment / secrets / tokens (never commit API keys or HF tokens)
 .env
 .env.*
 !.env.example
+.hf_token
+*.token
+tokens.json
+*.pem
+*.key
 
 # Node / UI
 ui/node_modules/

@@ -20,6 +20,7 @@ from training.augment import (
     apply_visible_text_disguise,
     augment_training_sample,
 )
+from training.calibrate_export import compute_ece, fit_temperature_scaling
 
 
 def test_augmentations_cover_four_axes_deterministically() -> None:
@@ -124,3 +125,21 @@ def test_eval_metrics_and_strata_classification() -> None:
     assert strata["concealed_dom"] is True
     assert strata["multilingual_non_latin"] is True
     assert strata["visible_only"] is False
+
+
+def test_temperature_scaling_reduces_ece_on_overconfident_probs() -> None:
+    y_true = np.array([0, 0, 0, 0, 1, 1, 1, 1, 0, 1])
+    # Overconfident raw probabilities
+    raw_probs = np.array([0.05, 0.08, 0.45, 0.90, 0.99, 0.98, 0.97, 0.96, 0.10, 0.55])
+    ece_before, bins = compute_ece(y_true, raw_probs, n_bins=5)
+    assert len(bins) == 5
+
+    temp = fit_temperature_scaling(y_true, raw_probs)
+    assert temp > 1.0
+
+    eps = 1e-6
+    p_clip = np.clip(raw_probs, eps, 1.0 - eps)
+    logits = np.log(p_clip / (1.0 - p_clip))
+    scaled = 1.0 / (1.0 + np.exp(-logits / temp))
+    ece_after, _ = compute_ece(y_true, scaled, n_bins=5)
+    assert ece_after <= ece_before

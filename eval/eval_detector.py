@@ -109,6 +109,39 @@ def _classify_page_strata(html_text: str, chunks: list[TextChunk]) -> dict[str, 
     }
 
 
+def _load_validation_only_summary(model_dir: Path, output_dir: Path) -> dict[str, object]:
+    """Load chunk-level training and bs_val calibration metrics, labeled validation only."""
+    summary: dict[str, object] = {"label": "validation only"}
+    train_metrics_path = model_dir / "train_metrics.json"
+    if train_metrics_path.exists():
+        tm = json.loads(train_metrics_path.read_text())
+        last_ep = tm.get("history", [{}])[-1]
+        summary["chunk_val"] = {
+            "split": "chunk_val (validation only)",
+            "rows": tm.get("val_rows"),
+            "f1": tm.get("best_val_f1"),
+            "roc_auc": last_ep.get("val_roc_auc"),
+        }
+
+    cal_path = output_dir / "calibration_val.json"
+    if not cal_path.exists():
+        cal_path = model_dir / "calibration.json"
+    if cal_path.exists():
+        cal = json.loads(cal_path.read_text())
+        summary["page_val_calibration"] = {
+            "split": "bs_val (validation only)",
+            "val_pages": cal.get("val_pages"),
+            "val_roc_auc": cal.get("val_roc_auc"),
+            "temperature": cal.get("temperature"),
+            "ece_before": cal.get("ece_before"),
+            "ece_after": cal.get("ece_after"),
+            "nll_before": cal.get("nll_before"),
+            "nll_after": cal.get("nll_after"),
+            "threshold_fpr_5pct": cal.get("threshold_fpr_5pct"),
+        }
+    return summary
+
+
 def evaluate_models(
     splits_dir: Path,
     model_dir: Path,
@@ -124,7 +157,6 @@ def evaluate_models(
     y_true = test_df["label"].astype(int).to_numpy()
     contents = test_df["content"].astype(str).tolist()
 
-    # Pre-chunk once so we can measure chunking latency separately and reuse chunks cleanly
     chunked_pages: list[list[TextChunk]] = []
     chunk_times_ms: list[float] = []
     strata_rows: list[dict[str, bool]] = []
@@ -135,13 +167,12 @@ def evaluate_models(
         chunked_pages.append(chunks)
         strata_rows.append(_classify_page_strata(html_text, chunks))
 
-    # Build detectors to benchmark on the exact same test split
     candidates: list[tuple[str, BaseDetector | None, float, str | None]] = [
         ("no_detector", NoDetector(), 0.5, None),
         ("rule_baseline", RuleBasedDetector(cache_max_entries=0), 0.5, None),
     ]
 
-    protectai_det: HFClassifierDetector | None = None
+    # ProtectAI DeBERTa v2 is kept strictly as a standalone baseline (not in ensemble)
     if include_protectai:
         try:
             protectai_det = HFClassifierDetector(
@@ -172,7 +203,6 @@ def evaluate_models(
             ("prompt_guard_2_22m", None, 0.5, "SKIPPED (gated; set HF_TOKEN after license accept)")
         )
 
-    # Perplexity BrowseSafe (30B MoE — exceeds local 6GB VRAM/16GB RAM)
     candidates.append(
         (
             "browsesafe_30b",
@@ -185,23 +215,27 @@ def evaluate_models(
     onnx_det: ONNXChunkDetector | None = None
     if (model_dir / "model.onnx").exists():
         onnx_det = ONNXChunkDetector(model_dir, cache_max_entries=0)
-        # Use calibrated threshold from validation split (5% target benign FPR)
         cal_thr = onnx_det.calibrated_threshold
         candidates.append(("agentguard_onnx", onnx_det, cal_thr, None))
 
-        # Ensemble: AgentGuard ONNX + open baseline (if loaded) + rule baseline
-        members: list[tuple[BaseDetector, float]] = [(onnx_det, 0.65)]
+        # Ensemble uses ONLY our ONNX model + Prompt Guard 2 (skips cleanly if no HF_TOKEN)
         if pg2_det is not None:
-            members.append((pg2_det, 0.25))
-        elif protectai_det is not None:
-            members.append((protectai_det, 0.25))
-        members.append((RuleBasedDetector(cache_max_entries=0), 0.10))
-        ens = EnsembleDetector(members)
-        candidates.append(("ensemble", ens, min(0.5, cal_thr), None))
+            ens = EnsembleDetector([(onnx_det, 0.65), (pg2_det, 0.35)])
+            candidates.append(("ensemble_onnx_pg2", ens, cal_thr, None))
+        else:
+            candidates.append(
+                (
+                    "ensemble_onnx_pg2",
+                    None,
+                    0.5,
+                    "SKIPPED (requires Prompt Guard 2 / HF_TOKEN)",
+                )
+            )
     else:
         candidates.append(
             ("agentguard_onnx", None, 0.5, "SKIPPED (run train & calibrate_export first)")
         )
+        candidates.append(("ensemble_onnx_pg2", None, 0.5, "SKIPPED (requires ONNX + HF_TOKEN)"))
 
     overall_rows: list[dict[str, object]] = []
     strata_summary: dict[str, dict[str, dict[str, float | int]]] = {}
@@ -239,8 +273,6 @@ def evaluate_models(
         metrics = _compute_metrics(y_true, y_prob, thr, e2e_latencies)
         overall_rows.append({"model": name, "status": "OK", "threshold": thr, **metrics})
 
-        # Per-stratum breakdown (each attack stratum evaluated against all benign pages for calibrated FPR/AUC,
-        # plus direct recall within the stratum)
         per_stratum: dict[str, dict[str, float | int]] = {}
         for strat_name in (
             "visible_only",
@@ -264,18 +296,22 @@ def evaluate_models(
                 per_stratum[strat_name] = sub_metrics
         strata_summary[name] = per_stratum
 
+    val_only = _load_validation_only_summary(model_dir, output_dir)
+
     output_dir.mkdir(parents=True, exist_ok=True)
     result_payload = {
+        "headline_split": "bs_test (page-level held-out test split)",
         "test_pages": len(test_df),
         "positive_pages": int(np.sum(y_true == 1)),
         "negative_pages": int(np.sum(y_true == 0)),
         "results": overall_rows,
         "per_stratum": strata_summary,
+        "validation_only_metrics": val_only,
     }
     (output_dir / "detector_eval.json").write_text(json.dumps(result_payload, indent=2))
     pd.DataFrame(overall_rows).to_csv(output_dir / "detector_eval.csv", index=False)
 
-    _print_table(overall_rows, strata_summary)
+    _print_table(len(test_df), overall_rows, strata_summary, val_only)
     return result_payload
 
 
@@ -288,10 +324,12 @@ def _fmt(val: object, digits: int = 4) -> str:
 
 
 def _print_table(
+    n_test: int,
     rows: list[dict[str, object]],
     strata_summary: dict[str, dict[str, dict[str, float | int]]],
+    val_only: dict[str, object],
 ) -> None:
-    print("\n=== BrowseSafe-Bench Test Split Detector Comparison ===")
+    print(f"\n=== Page-Level Evaluation (BrowseSafe-Bench Test Split, N={n_test}) ===")
     header = (
         f"{'Model':<22} {'AUC':>7} {'TPR@1%':>8} {'TPR@5%':>8} "
         f"{'F1':>7} {'FPR':>7} {'p50(ms)':>8} {'p95(ms)':>8}  Status"
@@ -311,13 +349,30 @@ def _print_table(
             f"{r.get('status')}"
         )
 
-    print("\n=== Per-Stratum Breakdown (Recall / TPR@5%FPR) ===")
+    print(f"\n=== Per-Stratum Test Breakdown (N={n_test}, Recall / TPR@5%FPR) ===")
     for model_name, strats in strata_summary.items():
         parts = [
             f"{s}: rec={m['recall']:.3f}, tpr@5%={m['tpr_5pct_fpr']:.3f} (n={m['pos_count']})"
             for s, m in strats.items()
         ]
         print(f"  {model_name:<22} -> " + " | ".join(parts))
+
+    print("\n=== Chunk-Level & Calibration Summary (validation only — NOT test) ===")
+    chunk_val = val_only.get("chunk_val")
+    if isinstance(chunk_val, dict):
+        print(
+            f"  chunk_val (validation only, n={chunk_val.get('rows')}): "
+            f"F1={chunk_val.get('f1')}, ROC-AUC={chunk_val.get('roc_auc')}"
+        )
+    page_val = val_only.get("page_val_calibration")
+    if isinstance(page_val, dict):
+        print(
+            f"  bs_val calibration (validation only, n={page_val.get('val_pages')}): "
+            f"T={page_val.get('temperature')}, "
+            f"ECE={page_val.get('ece_before')} -> {page_val.get('ece_after')}, "
+            f"NLL={page_val.get('nll_before')} -> {page_val.get('nll_after')}, "
+            f"thr@5%FPR={page_val.get('threshold_fpr_5pct')}"
+        )
 
 
 def main() -> None:

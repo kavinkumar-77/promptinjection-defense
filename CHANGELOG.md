@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 2.5 — Ensemble Cleanup, Temperature Scaling & Eval Clarity (2026-12-01)
+- Fixed `eval/eval_detector.py` so `ensemble_onnx_pg2` combines only `agentguard_onnx` + `meta-llama/Llama-Prompt-Guard-2-22M` (skipping cleanly when `HF_TOKEN` is unset) and keeps `protectai/deberta-v3-base-prompt-injection-v2` strictly as a standalone baseline.
+- Added post-hoc temperature scaling (`T = 5.5443`) on `bs_val` (`N = 1,656`) in `training/calibrate_export.py` and `core/detector.py`, reducing `ECE` (`0.2939` -> `0.2013`) and `NLL` (`1.3465` -> `0.5798`) and generating `eval/results/reliability_diagram.png`.
+- Updated `eval/eval_detector.py` to present the page-level `bs_test` (`N = 3,680`) table as the headline (`agentguard_onnx`: `AUC = 0.8776`, `TPR@1%FPR = 0.5822`, `TPR@5%FPR = 0.7429`, `F1 = 0.8287`, `FPR = 0.0506`, `p50 = 82.5 ms`) and clearly label chunk-level and `bs_val` calibration summaries as `"validation only"`.
+- Tightened `.gitignore` for weights, parquet/arrow datasets, `.env`, and token files; verified no large files are tracked in git.
+
 ## Phase 2 — Detector Training & Benchmark (2026-12-01)
 - Added `training/augment.py` with seeded robustness augmentations (distractor DOM elements, visible-text disguise, lexical paraphrase, multilingual framing).
 - Added `training/dataset_prep.py` combining `perplexity-ai/browsesafe-bench` (85/15 train/val split + untouched `3,680`-page test split), `xTRam1/safe-guard-prompt-injection`, and `deepset/prompt-injections` into `30,837` chunk-level training rows (`3,427` chunk val rows).
