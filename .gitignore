@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Virtual environments & local agent skills
+.venv/
+venv/
+.agents/
+skills-lock.json
+
+# Databases & local runtime state
+*.db
+*.sqlite
+*.sqlite3
+data/
+logs/
+.browser_session/
+
+# Model weights & large caches (downloaded/trained locally)
+models/
+checkpoints/
+*.onnx
+*.onnx.data
+*.safetensors
+*.bin
+*.pt
+
+# Environment / secrets (never commit API keys)
+.env
+.env.*
+!.env.example
+
+# Node / UI
+ui/node_modules/
+ui/dist/
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+
+# OS / Editor
+.DS_Store
+Thumbs.db
