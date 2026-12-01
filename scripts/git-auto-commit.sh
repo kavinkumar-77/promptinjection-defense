@@ -39,7 +39,7 @@ git commit -m "$MSG"
 if [[ "$AUTO_PUSH" == "1" ]] && git remote get-url origin >/dev/null 2>&1; then
     CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
     echo "[agentguard] Pushing branch '$CURRENT_BRANCH' to origin..."
-    git push -u origin "$CURRENT_BRANCH"
+    GIT_TERMINAL_PROMPT=0 git push -u origin "$CURRENT_BRANCH" || echo "[agentguard] Warning: push failed (check GitHub credentials)." >&2
 else
     echo "[agentguard] Local commit created. Connect 'origin' remote to auto-push to GitHub."
 fi

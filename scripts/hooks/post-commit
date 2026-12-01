@@ -8,5 +8,5 @@ fi
 
 if git remote get-url origin >/dev/null 2>&1; then
     BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-    git push -u origin "$BRANCH" || echo "[agentguard] Warning: auto-push failed (check GitHub auth/network)." >&2
+    GIT_TERMINAL_PROMPT=0 git push -u origin "$BRANCH" || echo "[agentguard] Warning: auto-push failed (check GitHub auth/network)." >&2
 fi
