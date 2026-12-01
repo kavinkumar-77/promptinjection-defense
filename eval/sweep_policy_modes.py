@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 from core.policy.schema import PolicyMode
-from eval.eval_policy import check_heldout_bounds, evaluate_suite
+from eval.eval_policy import check_heldout_bounds_detailed, evaluate_suite
 
 
 def sweep_modes(heldout_path: Path, output_path: Path) -> dict[str, object]:
@@ -27,7 +27,7 @@ def sweep_modes(heldout_path: Path, output_path: Path) -> dict[str, object]:
                 tasks,
                 mode=mode,
                 path_kind="template",
-                bound_fn=check_heldout_bounds,
+                bound_fn=check_heldout_bounds_detailed,
                 llm_available=False,
             )
             rows.append({"split": split_name, "mode": mode.value, **metrics})
@@ -38,16 +38,18 @@ def sweep_modes(heldout_path: Path, output_path: Path) -> dict[str, object]:
 
     print("\n=== Policy Mode Sweep (strict / balanced / permissive) ===")
     header = (
-        f"{'Split':<14} {'Mode':<11} {'N':>4} {'Valid':>7} {'OverPerm':>9} "
-        f"{'UnderPerm':>10} {'p50(ms)':>8}"
+        f"{'Split':<13} {'Mode':<10} {'N':>3} {'Valid':>6} {'Over':>6} {'Under':>6} "
+        f"{'HardBlk':>7} {'OrigAdm':>7} {'Confirm':>7} {'p50(ms)':>7}"
     )
     print(header)
     print("-" * len(header))
     for r in rows:
         print(
-            f"{str(r['split']):<14} {str(r['mode']):<11} {r['n_tasks']:>4} "
-            f"{r['schema_valid_rate']:>7.4f} {r['over_permissive_rate']:>9.4f} "
-            f"{r['under_permissive_rate']:>10.4f} {r['p50_ms']:>8.3f}"
+            f"{str(r['split']):<13} {str(r['mode']):<10} {r['n_tasks']:>3} "
+            f"{r['schema_valid_rate']:>6.4f} {r['over_permissive_rate']:>6.4f} "
+            f"{r['under_permissive_rate']:>6.4f} {r['under_hard_blocked_rate']:>7.4f} "
+            f"{r['under_needs_origin_admission_rate']:>7.4f} "
+            f"{r['under_needs_user_confirmation_rate']:>7.4f} {r['p50_ms']:>7.3f}"
         )
     return payload
 

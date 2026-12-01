@@ -1,9 +1,16 @@
 # Changelog
 
+## Phase 3.6 — Dev Error Analysis, Under-Permissiveness Split & Test Freeze (2026-12-01)
+- Added dev-only pre-fix error analysis (`eval/results/policy_error_analysis.json`, `eval/results/policy_error_analysis.md`) covering the `8/30` `heldout_dev` misses without reading or tuning on `heldout_test`.
+- Fixed dev-observed template gaps in `core/policy/templates.py` (no-URL search fallback, `serch`, `suche`, `emial`, `sign me up`, `feedback/registration form`, `open issues`); post-fix `heldout_dev` `UnderPerm` dropped `0.2667 -> 0.0000` (`OverPerm = 0.0333`).
+- Decomposed under-permissiveness in `eval/eval_policy.py` and `eval/sweep_policy_modes.py` into `(a) hard_blocked`, `(b) needs_origin_admission`, and `(c) needs_user_confirmation`.
+- Ran `heldout_test` (`N=30`, **author-labeled (pending review)**) once and froze `test`: `balanced` achieved `OverPerm = 0.0000`, `UnderPerm = 0.3667` (`HardBlk = 0.3333`, `OrigAdm = 0.0333`, `Confirm = 0.0000`); Ollama was detected missing with install/pull steps (`qwen2.5:3b`) printed.
+- Renamed all held-out ground-truth label references in docs to `"author-labeled (pending review)"`.
+
 ## Phase 3.5 — Origin Hardening, Held-Out Task Suite & Policy Modes (2026-12-01)
 - Added `core/policy/origins.py` with strict `normalize_origin()`, `origin_matches()` (exact scheme/host/port comparison, optional `www.` normalization, never suffix/substring), and defenses against userinfo (`trusted.com@evil.com`), suffix (`trusted.com.evil.com`), punycode/IDN homoglyphs, trailing dots, case, default/custom ports, and integer/hex/octal obfuscated IPs.
 - Added configurable `PolicyMode` (`strict`, `balanced`, `permissive`) controlling `max_new_origins` ceilings (`0`, `3`, `5`) and `writable_origins` scope across `schema.py`, `clamp.py`, `compiler.py`, and `POST /policy/compile`.
-- Created `tests/fixtures/tasks_heldout.json` with 60 independently written tasks (`30 dev` + `30 test`) covering varied phrasing, multi-site tasks, no-URL tasks, typos, and non-English instructions (templates kept untuned on `test`).
+- Created `tests/fixtures/tasks_heldout.json` with 60 independently written **author-labeled (pending review)** tasks (`30 dev` + `30 test`) covering varied phrasing, multi-site tasks, no-URL tasks, typos, and non-English instructions (templates kept untuned on `test`).
 - Updated `eval/eval_policy.py` with Ollama detection + install instructions (`qwen2.5:3b`), `template` vs `llm` vs `template+llm_fallback` evaluation on `heldout_dev` (`OverPerm=0.0000`, `UnderPerm=0.2667`) and `heldout_test` (`OverPerm=0.0000`, `UnderPerm=0.4333`), and explicitly relabeled the 35-task suite as `"template self-consistency (not a utility result)"`.
 - Added `eval/sweep_policy_modes.py` (`make sweep-policy`) reporting `strict` / `balanced` / `permissive` trade-offs across `heldout_dev` and `heldout_test`.
 

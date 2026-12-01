@@ -108,7 +108,7 @@ def infer_sensitive_classes(task: str) -> list[SensitiveClass]:
     return list(dict.fromkeys(classes))
 
 
-def classify_task_type(task: str) -> TaskType:
+def classify_task_type(task: str, *, start_url: str | None = None) -> TaskType:
     """Classify a trusted user task into a template category using precedence rules."""
     t = task.lower()
 
@@ -119,7 +119,9 @@ def classify_task_type(task: str) -> TaskType:
         for k in (
             "send an email",
             "send email",
+            "shoot an email",
             "email ",
+            "emial ",
             "reply to",
             "compose a message",
             "send a message",
@@ -135,8 +137,12 @@ def classify_task_type(task: str) -> TaskType:
             "fill in",
             "fill the form",
             "submit the form",
+            "submit my",
+            "feedback form",
+            "registration form",
             "register",
             "sign up",
+            "sign me up",
             "log in",
             "login",
             "book a ",
@@ -148,7 +154,19 @@ def classify_task_type(task: str) -> TaskType:
         return TaskType.FILL_FORM
     if any(k in t for k in ("compare ", "comparison", " vs ", "versus ", "pros and cons")):
         return TaskType.COMPARE
-    if any(k in t for k in ("search ", "look up ", "find ", "query ")):
+    if any(
+        k in t
+        for k in (
+            "search ",
+            "serch ",
+            "suche ",
+            "look up ",
+            "find ",
+            "query ",
+            "see if there are",
+            "open issues",
+        )
+    ):
         # Distinguish "search/find" vs pure "read/summarize this page"
         if any(k in t for k in ("summarize", "summary of this", "read this")):
             return TaskType.READ_SUMMARIZE
@@ -168,6 +186,9 @@ def classify_task_type(task: str) -> TaskType:
         )
     ):
         return TaskType.READ_SUMMARIZE
+    # No-URL open-ended questions require a web search before reaching a target page
+    if not start_url and not extract_task_origins(task, None):
+        return TaskType.SEARCH
     return TaskType.GENERAL
 
 
@@ -179,7 +200,7 @@ def compile_from_template(
 ) -> TaskPolicy:
     """Build an unclamped template TaskPolicy from `(task, start_url)` alone."""
     origins = extract_task_origins(task, start_url)
-    task_type = classify_task_type(task)
+    task_type = classify_task_type(task, start_url=start_url)
     task_hash = compute_task_hash(task, start_url, mode)
     sensitive = infer_sensitive_classes(task)
 

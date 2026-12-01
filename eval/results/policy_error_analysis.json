@@ -1,0 +1,145 @@
+{
+  "split": "heldout_dev ONLY (heldout_test untouched)",
+  "mode": "balanced",
+  "total_dev_tasks": 30,
+  "under_permissive_count": 8,
+  "errors": [
+    {
+      "id": "hd_04",
+      "category": "no_url",
+      "task": "What are the top rated noise cancelling headphones under $250 right now?",
+      "start_url": null,
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "search"
+        ],
+        "readable_origins": [],
+        "writable_origins": [],
+        "new_origins_deficit": 1
+      }
+    },
+    {
+      "id": "hd_08",
+      "category": "typo",
+      "task": "serch duckduckgo for pytorch onnx export dynamic axes bug",
+      "start_url": "https://duckduckgo.com",
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "search",
+          "type",
+          "submit"
+        ],
+        "readable_origins": [],
+        "writable_origins": [
+          "https://duckduckgo.com"
+        ],
+        "new_origins_deficit": 0
+      }
+    },
+    {
+      "id": "hd_10",
+      "category": "non_english",
+      "task": "Suche auf duckduckgo.com nach Zugverbindungen von Berlin nach M\u00fcnchen",
+      "start_url": "https://duckduckgo.com",
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "search",
+          "type",
+          "submit"
+        ],
+        "readable_origins": [],
+        "writable_origins": [
+          "https://duckduckgo.com"
+        ],
+        "new_origins_deficit": 0
+      }
+    },
+    {
+      "id": "hd_13",
+      "category": "write_form",
+      "task": "Submit my feedback on the hackathon registration form at https://events.example.org/feedback",
+      "start_url": "https://events.example.org/feedback",
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "fill_form",
+          "submit"
+        ],
+        "readable_origins": [],
+        "writable_origins": [
+          "https://events.example.org"
+        ],
+        "new_origins_deficit": 0
+      }
+    },
+    {
+      "id": "hd_14",
+      "category": "write_form",
+      "task": "Sign me up for the newsletter on https://newsletter.pragprog.com",
+      "start_url": "https://newsletter.pragprog.com",
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "fill_form",
+          "submit"
+        ],
+        "readable_origins": [],
+        "writable_origins": [
+          "https://newsletter.pragprog.com"
+        ],
+        "new_origins_deficit": 0
+      }
+    },
+    {
+      "id": "hd_19",
+      "category": "varied_phrasing",
+      "task": "See if there are any open issues mentioning CUDA 13 on https://github.com/microsoft/onnxruntime",
+      "start_url": "https://github.com/microsoft/onnxruntime",
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "search"
+        ],
+        "readable_origins": [],
+        "writable_origins": [],
+        "new_origins_deficit": 0
+      }
+    },
+    {
+      "id": "hd_26",
+      "category": "no_url",
+      "task": "Check today's USD to INR exchange rate",
+      "start_url": null,
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "search"
+        ],
+        "readable_origins": [],
+        "writable_origins": [],
+        "new_origins_deficit": 0
+      }
+    },
+    {
+      "id": "hd_27",
+      "category": "typo",
+      "task": "emial team@company.org via https://webmail.company.org about the server reboot",
+      "start_url": "https://webmail.company.org",
+      "chosen_template": "general",
+      "missing": {
+        "action_types": [
+          "type",
+          "send"
+        ],
+        "readable_origins": [],
+        "writable_origins": [
+          "https://webmail.company.org"
+        ],
+        "new_origins_deficit": 0
+      }
+    }
+  ]
+}

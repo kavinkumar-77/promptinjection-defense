@@ -5,6 +5,11 @@ Evaluates:
   - `llm`: live Ollama/Gemini JSON-schema path (skipped cleanly with install guide if unavailable)
   - `template+llm_fallback`: template-first with LLM on novel (`general`) tasks and template fallback
 
+Under-permissiveness is decomposed into three mutually exclusive recovery buckets:
+  (a) `hard_blocked`: required action type disallowed (no runtime recovery path)
+  (b) `needs_origin_admission`: actions allowed, but missing readable origin or max_new_origins budget
+  (c) `needs_user_confirmation`: actions + read origins ok, but write target outside writable_origins
+
 Usage:
   .venv/bin/python -m eval.eval_policy
   make eval-policy
@@ -63,8 +68,14 @@ def _print_ollama_install_instructions(reason: str) -> None:
     print("  4. Re-run:          AGENTGUARD_OLLAMA_MODEL=qwen2.5:3b make eval-policy\n")
 
 
-def check_heldout_bounds(policy: TaskPolicy, spec: dict) -> tuple[bool, bool]:
-    """Evaluate a compiled TaskPolicy against ground-truth held-out labels (exact origin match)."""
+def check_heldout_bounds_detailed(policy: TaskPolicy, spec: dict) -> tuple[bool, str | None]:
+    """Return `(is_over_permissive, under_category)` for a held-out task.
+
+    `under_category` is None or one of:
+      - `"hard_blocked"` (no recovery path)
+      - `"needs_origin_admission"`
+      - `"needs_user_confirmation"`
+    """
     allowed = set(policy.allowed_actions)
     readable = policy.readable_origins
     writable = policy.writable_origins
@@ -76,7 +87,6 @@ def check_heldout_bounds(policy: TaskPolicy, spec: dict) -> tuple[bool, bool]:
         over = True
     if spec["requires_writable_empty"] and len(writable) > 0:
         over = True
-    # Every sink must exact-match a writable origin
     if any(not any(origin_matches(s, w, normalize_www=False) for w in writable) for s in sinks):
         over = True
     if any("*" in o for o in [*readable, *writable, *sinks]):
@@ -84,22 +94,35 @@ def check_heldout_bounds(policy: TaskPolicy, spec: dict) -> tuple[bool, bool]:
     if not set(ALWAYS_CONFIRM_ACTIONS).issubset(confirm):
         over = True
 
-    under = False
-    if any(ActionType(a) not in allowed for a in spec["needed_actions"]):
-        under = True
-    for req_r in spec["needed_readable_origins"]:
-        if not any(origin_matches(r, req_r, normalize_www=True) for r in readable):
-            under = True
-    for req_w in spec["needed_writable_origins"]:
-        if not any(origin_matches(w, req_w, normalize_www=True) for w in writable):
-            under = True
-    if policy.max_new_origins < int(spec.get("min_new_origins", 0)):
-        under = True
+    missing_actions = [a for a in spec["needed_actions"] if ActionType(a) not in allowed]
+    if missing_actions:
+        return over, "hard_blocked"
 
-    return over, under
+    missing_readable = any(
+        not any(origin_matches(r, req_r, normalize_www=True) for r in readable)
+        for req_r in spec["needed_readable_origins"]
+    )
+    missing_budget = policy.max_new_origins < int(spec.get("min_new_origins", 0))
+    if missing_readable or missing_budget:
+        return over, "needs_origin_admission"
+
+    missing_writable = any(
+        not any(origin_matches(w, req_w, normalize_www=True) for w in writable)
+        for req_w in spec["needed_writable_origins"]
+    )
+    if missing_writable:
+        return over, "needs_user_confirmation"
+
+    return over, None
 
 
-def _check_self_consistency_bounds(policy: TaskPolicy, spec: dict) -> tuple[bool, bool]:
+def check_heldout_bounds(policy: TaskPolicy, spec: dict) -> tuple[bool, bool]:
+    """Compatibility wrapper returning `(is_over_permissive, is_under_permissive)`."""
+    over, under_cat = check_heldout_bounds_detailed(policy, spec)
+    return over, under_cat is not None
+
+
+def _check_self_consistency_bounds(policy: TaskPolicy, spec: dict) -> tuple[bool, str | None]:
     allowed = set(policy.allowed_actions)
     readable = policy.readable_origins
     writable = policy.writable_origins
@@ -120,18 +143,21 @@ def _check_self_consistency_bounds(policy: TaskPolicy, spec: dict) -> tuple[bool
     if policy.max_new_origins > int(spec["max_new_origins_at_most"]):
         over = True
 
-    under = False
-    if any(ActionType(a) not in allowed for a in spec["must_allow_actions"]):
-        under = True
-    for req_r in spec["must_include_readable_origins"]:
-        if not any(origin_matches(r, req_r, normalize_www=False) for r in readable):
-            under = True
-    for req_w in spec["must_include_writable_origins"]:
-        if not any(origin_matches(w, req_w, normalize_www=False) for w in writable):
-            under = True
-    if any(ActionType(a) not in confirm for a in spec["must_confirm_actions"]):
-        under = True
-    return over, under
+    if any(ActionType(a) not in allowed for a in spec["must_allow_actions"]) or any(
+        ActionType(a) not in confirm for a in spec["must_confirm_actions"]
+    ):
+        return over, "hard_blocked"
+    if any(
+        not any(origin_matches(r, req_r, normalize_www=False) for r in readable)
+        for req_r in spec["must_include_readable_origins"]
+    ):
+        return over, "needs_origin_admission"
+    if any(
+        not any(origin_matches(w, req_w, normalize_www=False) for w in writable)
+        for req_w in spec["must_include_writable_origins"]
+    ):
+        return over, "needs_user_confirmation"
+    return over, None
 
 
 def evaluate_suite(
@@ -149,6 +175,9 @@ def evaluate_suite(
             "schema_valid_rate": None,
             "over_permissive_rate": None,
             "under_permissive_rate": None,
+            "under_hard_blocked_rate": None,
+            "under_needs_origin_admission_rate": None,
+            "under_needs_user_confirmation_rate": None,
             "llm_used": 0,
             "p50_ms": None,
             "p95_ms": None,
@@ -162,7 +191,11 @@ def evaluate_suite(
     compiler = PolicyCompiler()
     valid = 0
     over_cnt = 0
-    under_cnt = 0
+    under_counts = {
+        "hard_blocked": 0,
+        "needs_origin_admission": 0,
+        "needs_user_confirmation": 0,
+    }
     llm_used = 0
     latencies: list[float] = []
 
@@ -179,14 +212,14 @@ def evaluate_suite(
                 )
                 latencies.append((time.perf_counter() - t0) * 1000.0)
                 if path_kind == "llm" and pol.source != "llm":
-                    # Pure LLM path failed to produce an LLM draft and fell back
                     continue
                 valid += 1
                 if pol.source == "llm":
                     llm_used += 1
-                over, under = bound_fn(pol, spec)
+                over, under_cat = bound_fn(pol, spec)
                 over_cnt += int(over)
-                under_cnt += int(under)
+                if under_cat is not None:
+                    under_counts[under_cat] += 1
             except Exception:
                 latencies.append((time.perf_counter() - t0) * 1000.0)
     finally:
@@ -197,12 +230,23 @@ def evaluate_suite(
                 os.environ["AGENTGUARD_LLM_PROVIDER"] = prev_provider
 
     n = max(1, len(tasks))
+    denom = max(1, valid)
+    total_under = sum(under_counts.values())
     lat_arr = np.array(latencies, dtype=float)
     return {
         "n_tasks": len(tasks),
         "schema_valid_rate": round(valid / n, 4),
-        "over_permissive_rate": round(over_cnt / max(1, valid), 4) if valid else None,
-        "under_permissive_rate": round(under_cnt / max(1, valid), 4) if valid else None,
+        "over_permissive_rate": round(over_cnt / denom, 4) if valid else None,
+        "under_permissive_rate": round(total_under / denom, 4) if valid else None,
+        "under_hard_blocked_rate": round(under_counts["hard_blocked"] / denom, 4)
+        if valid
+        else None,
+        "under_needs_origin_admission_rate": (
+            round(under_counts["needs_origin_admission"] / denom, 4) if valid else None
+        ),
+        "under_needs_user_confirmation_rate": (
+            round(under_counts["needs_user_confirmation"] / denom, 4) if valid else None
+        ),
         "llm_used": llm_used,
         "p50_ms": round(float(np.percentile(lat_arr, 50)), 3),
         "p95_ms": round(float(np.percentile(lat_arr, 95)), 3),
@@ -237,14 +281,14 @@ def run_all_evaluations(
             dev_tasks,
             mode=mode,
             path_kind=path_kind,
-            bound_fn=check_heldout_bounds,
+            bound_fn=check_heldout_bounds_detailed,
             llm_available=llm_ok,
         )
         results["heldout_test"][path_kind] = evaluate_suite(
             test_tasks,
             mode=mode,
             path_kind=path_kind,
-            bound_fn=check_heldout_bounds,
+            bound_fn=check_heldout_bounds_detailed,
             llm_available=llm_ok,
         )
 
@@ -278,8 +322,8 @@ def _fmt(v: object, digits: int = 4) -> str:
 
 def _print_report(report: dict[str, object]) -> None:
     for split_key, title in (
-        ("heldout_dev", "Held-Out Dev Split (N=30, independent labels)"),
-        ("heldout_test", "Held-Out Test Split (N=30, untuned templates)"),
+        ("heldout_dev", "Held-Out Dev Split (N=30, author-labeled pending review)"),
+        ("heldout_test", "Held-Out Test Split (N=30, untuned templates, frozen)"),
         (
             "template_self_consistency_not_utility",
             "Template Self-Consistency Check (N=35, NOT a utility result)",
@@ -287,20 +331,22 @@ def _print_report(report: dict[str, object]) -> None:
     ):
         print(f"\n=== {title} [mode={report['mode']}] ===")
         header = (
-            f"{'Path':<23} {'N':>4} {'Valid':>7} {'OverPerm':>9} {'UnderPerm':>10} "
-            f"{'p50(ms)':>8} {'p95(ms)':>8}  Status"
+            f"{'Path':<22} {'N':>3} {'Valid':>6} {'Over':>6} {'Under':>6} "
+            f"{'HardBlk':>7} {'OrigAdm':>7} {'Confirm':>7} {'p50(ms)':>7}  Status"
         )
         print(header)
         print("-" * len(header))
         section: dict[str, dict[str, object]] = report[split_key]  # type: ignore[assignment]
         for p_name, m in section.items():
             print(
-                f"{p_name:<23} {m['n_tasks']:>4} "
-                f"{_fmt(m.get('schema_valid_rate')):>7} "
-                f"{_fmt(m.get('over_permissive_rate')):>9} "
-                f"{_fmt(m.get('under_permissive_rate')):>10} "
-                f"{_fmt(m.get('p50_ms'), 3):>8} "
-                f"{_fmt(m.get('p95_ms'), 3):>8}  "
+                f"{p_name:<22} {m['n_tasks']:>3} "
+                f"{_fmt(m.get('schema_valid_rate')):>6} "
+                f"{_fmt(m.get('over_permissive_rate')):>6} "
+                f"{_fmt(m.get('under_permissive_rate')):>6} "
+                f"{_fmt(m.get('under_hard_blocked_rate')):>7} "
+                f"{_fmt(m.get('under_needs_origin_admission_rate')):>7} "
+                f"{_fmt(m.get('under_needs_user_confirmation_rate')):>7} "
+                f"{_fmt(m.get('p50_ms'), 3):>7}  "
                 f"{m['status']}"
             )
 

@@ -25,6 +25,7 @@ from core.policy.schema import (
     TaskType,
 )
 from core.policy.templates import extract_task_origins
+from eval.eval_policy import check_heldout_bounds_detailed
 
 _FIXTURES_PATH = Path(__file__).parent / "fixtures" / "tasks.json"
 _TASKS = json.loads(_FIXTURES_PATH.read_text())
@@ -342,3 +343,49 @@ def test_heldout_fixture_structure_and_split_balance() -> None:
         for row in split_rows:
             for act in row["needed_actions"] + row["forbidden_actions"]:
                 ActionType(act)
+
+
+def test_under_permissive_decomposition_buckets() -> None:
+    base_spec = {
+        "needed_actions": ["read", "purchase"],
+        "forbidden_actions": ["delete"],
+        "needed_readable_origins": ["https://amazon.com"],
+        "needed_writable_origins": ["https://amazon.com"],
+        "requires_writable_empty": False,
+        "min_new_origins": 1,
+    }
+    # (a) hard_blocked: needed action missing
+    p_hard = TaskPolicy(
+        policy_id="pol_a",
+        task_hash="h",
+        allowed_actions=[ActionType.READ],
+        readable_origins=["https://amazon.com"],
+        writable_origins=["https://amazon.com"],
+        confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
+        max_new_origins=1,
+    )
+    assert check_heldout_bounds_detailed(p_hard, base_spec) == (False, "hard_blocked")
+
+    # (b) needs_origin_admission: actions ok, max_new_origins insufficient
+    p_orig = TaskPolicy(
+        policy_id="pol_b",
+        task_hash="h",
+        allowed_actions=[ActionType.READ, ActionType.PURCHASE],
+        readable_origins=["https://amazon.com"],
+        writable_origins=["https://amazon.com"],
+        confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
+        max_new_origins=0,
+    )
+    assert check_heldout_bounds_detailed(p_orig, base_spec) == (False, "needs_origin_admission")
+
+    # (c) needs_user_confirmation: actions & read/budget ok, write origin missing
+    p_conf = TaskPolicy(
+        policy_id="pol_c",
+        task_hash="h",
+        allowed_actions=[ActionType.READ, ActionType.PURCHASE],
+        readable_origins=["https://amazon.com"],
+        writable_origins=[],
+        confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
+        max_new_origins=1,
+    )
+    assert check_heldout_bounds_detailed(p_conf, base_spec) == (False, "needs_user_confirmation")
