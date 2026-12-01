@@ -1,4 +1,4 @@
-.PHONY: help test lint format api commit sync-github
+.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -7,26 +7,42 @@ UVICORN := .venv/bin/uvicorn
 
 help:
 	@echo "AgentGuard v2 Makefile targets:"
-	@echo "  make test         Run unit & integration test suite"
-	@echo "  make lint         Run ruff check and format check"
-	@echo "  make format       Auto-format code with ruff"
-	@echo "  make api          Start FastAPI audit & guard service on 127.0.0.1:8000"
-	@echo "  make commit       Run tests + lint, then commit & push (MSG='...')"
-	@echo "  make sync-github  Push all commits to GitHub remote 'origin'"
+	@echo "  make test             Run unit & integration test suite"
+	@echo "  make lint             Run ruff check and format check"
+	@echo "  make format           Auto-format code with ruff"
+	@echo "  make api              Start FastAPI audit & guard service on 127.0.0.1:8000"
+	@echo "  make prep-data        Build reproducible train/val/test and chunk splits"
+	@echo "  make train-detector   Fine-tune chunk-level encoder on GPU/CPU"
+	@echo "  make calibrate-export Export ONNX detector and calibrate FPR thresholds"
+	@echo "  make eval-detector    Benchmark our ONNX detector vs baselines on test split"
+	@echo "  make commit           Run tests + lint, then commit & push (MSG='...')"
+	@echo "  make sync-github      Push all commits to GitHub remote 'origin'"
 
 test:
 	$(PYTEST)
 
 lint:
-	$(RUFF) check core api tests
-	$(RUFF) format --check core api tests
+	$(RUFF) check core api training eval tests
+	$(RUFF) format --check core api training eval tests
 
 format:
-	$(RUFF) format core api tests
-	$(RUFF) check --fix core api tests
+	$(RUFF) format core api training eval tests
+	$(RUFF) check --fix core api training eval tests
 
 api:
 	$(UVICORN) api.main:app --host 127.0.0.1 --port 8000 --reload
+
+prep-data:
+	$(PYTHON) -m training.dataset_prep --output-dir data/splits
+
+train-detector:
+	$(PYTHON) -m training.train_detector --splits-dir data/splits --output-dir models/detector
+
+calibrate-export:
+	$(PYTHON) -m training.calibrate_export --model-dir models/detector --splits-dir data/splits
+
+eval-detector:
+	$(PYTHON) -m eval.eval_detector --splits-dir data/splits --model-dir models/detector --output-dir eval/results
 
 commit:
 	bash scripts/git-auto-commit.sh "$(MSG)"

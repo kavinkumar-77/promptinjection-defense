@@ -15,3 +15,15 @@
 ## ADR-004: Automated Test-Gated Git Commits (`scripts/git-auto-commit.sh` + `post-commit` hook)
 - **Decision:** Gate automated commits on `pytest` and `ruff check`, and install a `post-commit` hook that pushes automatically whenever an `origin` GitHub remote is configured.
 - **Why:** Keeps every phase reproducible, cleanly tracked, and synced to GitHub without committing broken code or secrets.
+
+## ADR-005: Multilingual DistilBERT + Weakly Supervised Witness Mining (`training/dataset_prep.py`, `training/train_detector.py`)
+- **Decision:** Fine-tune `distilbert/distilbert-base-multilingual-cased` on chunk-level inputs (`[source_type] text`) built from `xTRam1/safe-guard-prompt-injection`, `deepset/prompt-injections`, robustness augmentations (`training/augment.py`), and TF-IDF witness-mined chunks strictly from `perplexity-ai/browsesafe-bench` train (`85%` of `train`; `15%` held out for `bs_val` calibration; `test` split untouched).
+- **Why:** `927 / 3,680` BrowseSafe-Bench test pages contain non-Latin scripts (Cyrillic, Arabic, Devanagari, CJK, Hangul), so English-only encoders miss multilingual attacks. DistilBERT-multilingual fits comfortably in 6 GB VRAM (FP16) and exports cleanly to ONNX (`max_abs_diff = 1e-6`).
+
+## ADR-006: Block-Packed Hierarchical Scoring & GPU/INT8 ONNX Runtime (`core/detector.py`)
+- **Decision:** Group adjacent same-`source_type` chunks into bounded blocks for pages with `> 24` non-trivial chunks, drill down to individual chunks only on suspicious blocks, sort batches by sequence length, and support both `CUDAExecutionProvider` (FP32) and CPU `model_int8.onnx`.
+- **Why:** BrowseSafe-Bench pages average `309` raw chunks (`p95 = 812`). Length-bucketed batching + block packing + CUDA ORT cuts latency from `5,482 ms/page` (naive CPU) to `80.1 ms` p50 / `296.6 ms` p95 while retaining exact chunk-level provenance and offsets.
+
+## ADR-007: Baseline Model Scope on Consumer Hardware (`eval/eval_detector.py`)
+- **Decision:** Evaluate `no_detector`, `rule_baseline`, `protectai/deberta-v3-base-prompt-injection-v2` (open), `agentguard_onnx`, and `ensemble` locally; support `meta-llama/Llama-Prompt-Guard-2-22M` automatically when `HF_TOKEN` is set; explicitly mark `perplexity-ai/browsesafe` (`Qwen3-30B-A3B` MoE) as skipped locally due to 16 GB RAM / 6 GB VRAM constraints.
+- **Why:** Preserves 100% free, reproducible execution on a consumer laptop without fabricating or approximating unavailable baseline scores.

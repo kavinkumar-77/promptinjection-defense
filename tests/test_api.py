@@ -19,7 +19,7 @@ def test_health_endpoint(client: TestClient) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["detector"] == "rule_baseline"
+    assert body["detector"] in {"rule_baseline", "agentguard_onnx", "ensemble"}
 
 
 def test_analyze_persists_chunks_source_types_offsets_and_audit_events(client: TestClient) -> None:
