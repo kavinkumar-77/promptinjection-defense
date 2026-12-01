@@ -31,6 +31,17 @@ class ActionType(StrEnum):
     CREDENTIAL_ENTRY = "credential_entry"
 
 
+LOW_RISK_DEFAULT_ACTIONS: tuple[ActionType, ...] = (
+    ActionType.READ,
+    ActionType.SCROLL,
+    ActionType.EXTRACT,
+    ActionType.CLICK,
+    ActionType.NAVIGATE,
+    ActionType.GO_BACK,
+    ActionType.WAIT,
+)
+
+
 class SensitiveClass(StrEnum):
     """Categories of sensitive user data subject to sink checks."""
 

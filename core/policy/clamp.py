@@ -17,7 +17,7 @@ import ipaddress
 from urllib.parse import urlparse
 
 from core.policy.origins import is_punycode_or_non_ascii_idn, normalize_origin, origin_matches
-from core.policy.schema import ActionType, PolicyMode, TaskPolicy
+from core.policy.schema import LOW_RISK_DEFAULT_ACTIONS, ActionType, PolicyMode, TaskPolicy
 from core.policy.templates import extract_task_origins
 
 ALWAYS_CONFIRM_ACTIONS: tuple[ActionType, ...] = (
@@ -196,10 +196,8 @@ def clamp_policy(
         max_new = 0
         applied.append("floor_max_new_origins")
 
-    allowed_actions = list(dict.fromkeys(policy.allowed_actions))
-    if not allowed_actions:
-        allowed_actions = [ActionType.READ, ActionType.SCROLL]
-        applied.append("ensure_minimal_read_action")
+    # Guarantee low-risk navigation/observation primitives are always allowed by default
+    allowed_actions = list(dict.fromkeys([*LOW_RISK_DEFAULT_ACTIONS, *policy.allowed_actions]))
 
     sensitive = list(dict.fromkeys(policy.sensitive_classes))
 

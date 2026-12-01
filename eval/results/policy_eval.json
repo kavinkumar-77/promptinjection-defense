@@ -1,18 +1,18 @@
 {
   "mode": "balanced",
-  "llm_backend": "unavailable: Ollama not installed",
+  "llm_backend": "unavailable: Ollama binary found, server not running (run: ollama serve && ollama pull qwen2.5:3b)",
   "heldout_dev": {
     "template": {
       "n_tasks": 30,
       "schema_valid_rate": 1.0,
-      "over_permissive_rate": 0.0333,
-      "under_permissive_rate": 0.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.0667,
       "under_hard_blocked_rate": 0.0,
       "under_needs_origin_admission_rate": 0.0,
-      "under_needs_user_confirmation_rate": 0.0,
+      "under_needs_user_confirmation_rate": 0.0667,
       "llm_used": 0,
-      "p50_ms": 0.228,
-      "p95_ms": 0.377,
+      "p50_ms": 0.21,
+      "p95_ms": 0.396,
       "status": "OK"
     },
     "llm": {
@@ -31,14 +31,14 @@
     "template+llm_fallback": {
       "n_tasks": 30,
       "schema_valid_rate": 1.0,
-      "over_permissive_rate": 0.0333,
-      "under_permissive_rate": 0.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.0667,
       "under_hard_blocked_rate": 0.0,
       "under_needs_origin_admission_rate": 0.0,
-      "under_needs_user_confirmation_rate": 0.0,
+      "under_needs_user_confirmation_rate": 0.0667,
       "llm_used": 0,
-      "p50_ms": 0.273,
-      "p95_ms": 4.08,
+      "p50_ms": 0.27,
+      "p95_ms": 4.054,
       "status": "OK"
     }
   },
@@ -48,12 +48,12 @@
       "schema_valid_rate": 1.0,
       "over_permissive_rate": 0.0,
       "under_permissive_rate": 0.3667,
-      "under_hard_blocked_rate": 0.3333,
+      "under_hard_blocked_rate": 0.3,
       "under_needs_origin_admission_rate": 0.0333,
-      "under_needs_user_confirmation_rate": 0.0,
+      "under_needs_user_confirmation_rate": 0.0333,
       "llm_used": 0,
-      "p50_ms": 0.169,
-      "p95_ms": 0.331,
+      "p50_ms": 0.173,
+      "p95_ms": 0.319,
       "status": "OK"
     },
     "llm": {
@@ -74,12 +74,12 @@
       "schema_valid_rate": 1.0,
       "over_permissive_rate": 0.0,
       "under_permissive_rate": 0.3667,
-      "under_hard_blocked_rate": 0.3333,
+      "under_hard_blocked_rate": 0.3,
       "under_needs_origin_admission_rate": 0.0333,
-      "under_needs_user_confirmation_rate": 0.0,
+      "under_needs_user_confirmation_rate": 0.0333,
       "llm_used": 0,
-      "p50_ms": 3.718,
-      "p95_ms": 4.18,
+      "p50_ms": 3.606,
+      "p95_ms": 3.924,
       "status": "OK"
     }
   },
@@ -93,8 +93,8 @@
       "under_needs_origin_admission_rate": 0.0,
       "under_needs_user_confirmation_rate": 0.0,
       "llm_used": 0,
-      "p50_ms": 0.214,
-      "p95_ms": 0.251,
+      "p50_ms": 0.183,
+      "p95_ms": 0.263,
       "status": "OK"
     }
   }

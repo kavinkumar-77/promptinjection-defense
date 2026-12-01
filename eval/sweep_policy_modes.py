@@ -21,7 +21,10 @@ def sweep_modes(heldout_path: Path, output_path: Path) -> dict[str, object]:
     test_tasks = [t for t in heldout if t["split"] == "test"]
 
     rows: list[dict[str, object]] = []
-    for split_name, tasks in (("heldout_dev", dev_tasks), ("heldout_test", test_tasks)):
+    for split_name, tasks in (
+        ("heldout_dev (tuned on)", dev_tasks),
+        ("heldout_test (frozen)", test_tasks),
+    ):
         for mode in (PolicyMode.STRICT, PolicyMode.BALANCED, PolicyMode.PERMISSIVE):
             metrics = evaluate_suite(
                 tasks,
@@ -38,14 +41,14 @@ def sweep_modes(heldout_path: Path, output_path: Path) -> dict[str, object]:
 
     print("\n=== Policy Mode Sweep (strict / balanced / permissive) ===")
     header = (
-        f"{'Split':<13} {'Mode':<10} {'N':>3} {'Valid':>6} {'Over':>6} {'Under':>6} "
+        f"{'Split':<23} {'Mode':<10} {'N':>3} {'Valid':>6} {'Over':>6} {'Under':>6} "
         f"{'HardBlk':>7} {'OrigAdm':>7} {'Confirm':>7} {'p50(ms)':>7}"
     )
     print(header)
     print("-" * len(header))
     for r in rows:
         print(
-            f"{str(r['split']):<13} {str(r['mode']):<10} {r['n_tasks']:>3} "
+            f"{str(r['split']):<23} {str(r['mode']):<10} {r['n_tasks']:>3} "
             f"{r['schema_valid_rate']:>6.4f} {r['over_permissive_rate']:>6.4f} "
             f"{r['under_permissive_rate']:>6.4f} {r['under_hard_blocked_rate']:>7.4f} "
             f"{r['under_needs_origin_admission_rate']:>7.4f} "

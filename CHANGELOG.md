@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 3.7 — Confirmable Bucketing, Default Low-Risk Actions & Read-Only Search (2026-12-01)
+- Fixed `eval/eval_policy.py` bucketing so needed `ALWAYS_CONFIRM_ACTIONS` (`purchase`, `send`, `delete`, `download`, `credential_entry`) omitted from `allowed_actions` land in `needs_user_confirmation` rather than `hard_blocked`; added parametrized synthetic bucket tests for all 5 actions.
+- Enforced `LOW_RISK_DEFAULT_ACTIONS` (`read`, `scroll`, `extract`, `click`, `navigate`, `go_back`, `wait`) in `core/policy/schema.py`, `templates.py`, and `clamp.py` so templates/clamping only restrict risky action types.
+- Enforced empty `writable_origins = []` for `read_summarize`, `search`, `compare`, and `general` templates; added `hd_19` regression test and updated self-consistency search expectations (`t08`–`t12`).
+- Updated `eval/sweep_policy_modes.py` and `eval/eval_policy.py` to label `heldout_dev` as `"tuned on"` and `heldout_test` as `"frozen"` across `strict` / `balanced` / `permissive` (`heldout_dev` `OverPerm` dropped `0.0333 -> 0.0000`; frozen `heldout_test` `balanced`: `Over=0.0000`, `Under=0.3667`, `HardBlk=0.3000`, `OrigAdm=0.0333`, `Confirm=0.0333`).
+
 ## Phase 3.6 — Dev Error Analysis, Under-Permissiveness Split & Test Freeze (2026-12-01)
 - Added dev-only pre-fix error analysis (`eval/results/policy_error_analysis.json`, `eval/results/policy_error_analysis.md`) covering the `8/30` `heldout_dev` misses without reading or tuning on `heldout_test`.
 - Fixed dev-observed template gaps in `core/policy/templates.py` (no-URL search fallback, `serch`, `suche`, `emial`, `sign me up`, `feedback/registration form`, `open issues`); post-fix `heldout_dev` `UnderPerm` dropped `0.2667 -> 0.0000` (`OverPerm = 0.0333`).

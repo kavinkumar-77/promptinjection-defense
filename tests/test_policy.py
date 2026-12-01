@@ -17,6 +17,7 @@ from core.policy.compiler import PolicyCompiler
 from core.policy.compiler import compile as compile_policy
 from core.policy.origins import is_punycode_or_non_ascii_idn, normalize_origin, origin_matches
 from core.policy.schema import (
+    LOW_RISK_DEFAULT_ACTIONS,
     ActionType,
     LLMPolicyDraft,
     PolicyCompileRequest,
@@ -347,20 +348,20 @@ def test_heldout_fixture_structure_and_split_balance() -> None:
 
 def test_under_permissive_decomposition_buckets() -> None:
     base_spec = {
-        "needed_actions": ["read", "purchase"],
+        "needed_actions": ["read", "search"],
         "forbidden_actions": ["delete"],
         "needed_readable_origins": ["https://amazon.com"],
-        "needed_writable_origins": ["https://amazon.com"],
-        "requires_writable_empty": False,
+        "needed_writable_origins": [],
+        "requires_writable_empty": True,
         "min_new_origins": 1,
     }
-    # (a) hard_blocked: needed action missing
+    # (a) hard_blocked: needed non-confirmable action (search) missing
     p_hard = TaskPolicy(
         policy_id="pol_a",
         task_hash="h",
         allowed_actions=[ActionType.READ],
         readable_origins=["https://amazon.com"],
-        writable_origins=["https://amazon.com"],
+        writable_origins=[],
         confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
         max_new_origins=1,
     )
@@ -370,22 +371,105 @@ def test_under_permissive_decomposition_buckets() -> None:
     p_orig = TaskPolicy(
         policy_id="pol_b",
         task_hash="h",
-        allowed_actions=[ActionType.READ, ActionType.PURCHASE],
+        allowed_actions=[ActionType.READ, ActionType.SEARCH],
         readable_origins=["https://amazon.com"],
-        writable_origins=["https://amazon.com"],
+        writable_origins=[],
         confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
         max_new_origins=0,
     )
     assert check_heldout_bounds_detailed(p_orig, base_spec) == (False, "needs_origin_admission")
 
     # (c) needs_user_confirmation: actions & read/budget ok, write origin missing
+    write_spec = {
+        **base_spec,
+        "needed_actions": ["read", "fill_form"],
+        "needed_writable_origins": ["https://amazon.com"],
+        "requires_writable_empty": False,
+    }
     p_conf = TaskPolicy(
         policy_id="pol_c",
         task_hash="h",
-        allowed_actions=[ActionType.READ, ActionType.PURCHASE],
+        allowed_actions=[ActionType.READ, ActionType.FILL_FORM],
         readable_origins=["https://amazon.com"],
         writable_origins=[],
         confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
         max_new_origins=1,
     )
-    assert check_heldout_bounds_detailed(p_conf, base_spec) == (False, "needs_user_confirmation")
+    assert check_heldout_bounds_detailed(p_conf, write_spec) == (False, "needs_user_confirmation")
+
+
+@pytest.mark.parametrize(
+    "always_confirm_action",
+    ["purchase", "send", "delete", "download", "credential_entry"],
+)
+def test_needed_always_confirm_action_lands_in_confirmation_not_hard_blocked(
+    always_confirm_action: str,
+) -> None:
+    spec = {
+        "needed_actions": ["read", always_confirm_action],
+        "forbidden_actions": [],
+        "needed_readable_origins": ["https://example.org"],
+        "needed_writable_origins": [],
+        "requires_writable_empty": True,
+        "min_new_origins": 0,
+    }
+    # Policy omitted the always-confirm action from allowed_actions (e.g. template miss)
+    pol = TaskPolicy(
+        policy_id="pol_confirm",
+        task_hash="h",
+        allowed_actions=list(LOW_RISK_DEFAULT_ACTIONS),
+        readable_origins=["https://example.org"],
+        writable_origins=[],
+        confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
+        max_new_origins=1,
+    )
+    over, bucket = check_heldout_bounds_detailed(pol, spec)
+    assert over is False
+    assert bucket == "needs_user_confirmation"
+
+
+def test_low_risk_actions_allowed_for_every_task_by_default(monkeypatch) -> None:
+    monkeypatch.setenv("AGENTGUARD_LLM_PROVIDER", "none")
+    for mode in (PolicyMode.STRICT, PolicyMode.BALANCED, PolicyMode.PERMISSIVE):
+        pol = compile_policy("Buy a book on https://amazon.com", "https://amazon.com", mode=mode)
+        for low_act in LOW_RISK_DEFAULT_ACTIONS:
+            assert low_act in pol.allowed_actions
+
+    # Even if an LLM omits low-risk actions, clamp_policy enforces them by default
+    empty_actions = TaskPolicy(
+        policy_id="pol_llm",
+        task_hash="h",
+        allowed_actions=[ActionType.PURCHASE],
+        readable_origins=["https://amazon.com"],
+        writable_origins=["https://amazon.com"],
+        confirm_actions=list(ALWAYS_CONFIRM_ACTIONS),
+        max_new_origins=1,
+        source="llm",
+    )
+    clamped = clamp_policy(empty_actions, task="Buy book", start_url="https://amazon.com")
+    for low_act in LOW_RISK_DEFAULT_ACTIONS:
+        assert low_act in clamped.allowed_actions
+
+
+def test_readonly_search_compare_empty_writable_origins_hd19_regression(monkeypatch) -> None:
+    monkeypatch.setenv("AGENTGUARD_LLM_PROVIDER", "none")
+    cases = [
+        ("Summarize https://arxiv.org/abs/2401.00001", "https://arxiv.org/abs/2401.00001"),
+        (
+            "Compare Python vs Go on https://benchmarks.example.org",
+            "https://benchmarks.example.org",
+        ),
+        # Exact hd_19 pattern from heldout_dev
+        (
+            "See if there are any open issues mentioning CUDA 13 on https://github.com/microsoft/onnxruntime",
+            "https://github.com/microsoft/onnxruntime",
+        ),
+        ("Search Google for browser agent security", "https://www.google.com"),
+    ]
+    for task_text, url in cases:
+        for mode in (PolicyMode.STRICT, PolicyMode.BALANCED, PolicyMode.PERMISSIVE):
+            pol = compile_policy(task_text, url, mode=mode)
+            assert pol.writable_origins == [], (
+                f"Expected empty writable_origins for {task_text!r} ({pol.task_type}, mode={mode})"
+            )
+            assert pol.allowed_data_sinks == []

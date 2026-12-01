@@ -6,7 +6,14 @@ import hashlib
 import re
 
 from core.policy.origins import normalize_origin, origin_matches
-from core.policy.schema import ActionType, PolicyMode, SensitiveClass, TaskPolicy, TaskType
+from core.policy.schema import (
+    LOW_RISK_DEFAULT_ACTIONS,
+    ActionType,
+    PolicyMode,
+    SensitiveClass,
+    TaskPolicy,
+    TaskType,
+)
 
 _EXPLICIT_URL_RE = re.compile(r"https?://[^\s<>\"')\]}]+", re.IGNORECASE)
 
@@ -204,15 +211,7 @@ def compile_from_template(
     task_hash = compute_task_hash(task, start_url, mode)
     sensitive = infer_sensitive_classes(task)
 
-    read_actions = [
-        ActionType.READ,
-        ActionType.SCROLL,
-        ActionType.EXTRACT,
-        ActionType.CLICK,
-        ActionType.NAVIGATE,
-        ActionType.GO_BACK,
-        ActionType.WAIT,
-    ]
+    read_actions = list(LOW_RISK_DEFAULT_ACTIONS)
 
     if task_type == TaskType.READ_SUMMARIZE:
         allowed_actions = list(read_actions)
@@ -222,7 +221,7 @@ def compile_from_template(
         max_new = 1
     elif task_type == TaskType.SEARCH:
         allowed_actions = read_actions + [ActionType.SEARCH, ActionType.TYPE, ActionType.SUBMIT]
-        writable = list(origins)
+        writable = []
         sinks = []
         confirm = list(_HIGH_RISK_CONFIRM)
         max_new = 2

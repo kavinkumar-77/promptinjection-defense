@@ -95,7 +95,13 @@ def check_heldout_bounds_detailed(policy: TaskPolicy, spec: dict) -> tuple[bool,
         over = True
 
     missing_actions = [a for a in spec["needed_actions"] if ActionType(a) not in allowed]
-    if missing_actions:
+    hard_missing_actions = [
+        a for a in missing_actions if ActionType(a) not in ALWAYS_CONFIRM_ACTIONS
+    ]
+    confirm_missing_actions = [
+        a for a in missing_actions if ActionType(a) in ALWAYS_CONFIRM_ACTIONS
+    ]
+    if hard_missing_actions:
         return over, "hard_blocked"
 
     missing_readable = any(
@@ -110,7 +116,7 @@ def check_heldout_bounds_detailed(policy: TaskPolicy, spec: dict) -> tuple[bool,
         not any(origin_matches(w, req_w, normalize_www=True) for w in writable)
         for req_w in spec["needed_writable_origins"]
     )
-    if missing_writable:
+    if missing_writable or confirm_missing_actions:
         return over, "needs_user_confirmation"
 
     return over, None
@@ -322,8 +328,8 @@ def _fmt(v: object, digits: int = 4) -> str:
 
 def _print_report(report: dict[str, object]) -> None:
     for split_key, title in (
-        ("heldout_dev", "Held-Out Dev Split (N=30, author-labeled pending review)"),
-        ("heldout_test", "Held-Out Test Split (N=30, untuned templates, frozen)"),
+        ("heldout_dev", "Held-Out Dev Split (N=30, tuned on, author-labeled pending review)"),
+        ("heldout_test", "Held-Out Test Split (N=30, frozen, untuned templates)"),
         (
             "template_self_consistency_not_utility",
             "Template Self-Consistency Check (N=35, NOT a utility result)",
