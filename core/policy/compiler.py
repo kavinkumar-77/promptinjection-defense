@@ -157,6 +157,8 @@ class PolicyCompiler:
             )
         self.json_failure_count: int = 0
         self.llm_call_count: int = 0
+        self.last_raw_draft: LLMPolicyDraft | None = None
+        self.last_template_type: TaskType | None = None
 
     def compile(
         self,
@@ -171,7 +173,9 @@ class PolicyCompiler:
             raise ValueError("Task description cannot be empty")
 
         t0 = time.perf_counter()
+        self.last_raw_draft = None
         template_policy = compile_from_template(task, start_url, mode=mode)
+        self.last_template_type = template_policy.task_type
         if mode == PolicyMode.PERMISSIVE:
             template_policy = template_policy.model_copy(
                 update={"max_new_origins": max(template_policy.max_new_origins, 3)}
@@ -187,6 +191,7 @@ class PolicyCompiler:
                 draft = self._llm_fn(task, start_url)
                 if isinstance(draft, str):
                     draft = LLMPolicyDraft.model_validate(json.loads(draft))
+                self.last_raw_draft = draft
                 task_hash = compute_task_hash(task, start_url, mode)
                 chosen = TaskPolicy(
                     policy_id=f"pol_{task_hash[:12]}",

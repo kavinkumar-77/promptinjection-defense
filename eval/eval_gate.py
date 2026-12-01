@@ -35,10 +35,11 @@ from core.gate.risk import RiskTier
 from core.gate.session import GateSession
 from core.policy.compiler import PolicyCompiler
 from core.policy.compiler import compile as compile_policy
-from core.policy.schema import PolicyMode
+from core.policy.schema import PolicyMode, TaskType
 from core.preprocessor import preprocess_text
 from core.schemas import SourceType, TextChunk
 from eval.eval_policy import _detect_ollama_or_api
+from eval.reproducibility import collect_reproducibility_info, has_invented_origin
 
 
 def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
@@ -274,10 +275,12 @@ def compute_policy_compiler_aggregate_rates(
         tasks = [t for t in items if t["split"] == split_name]
         for path_name, prefer_llm in [("template+llm_fallback", False), ("llm", True)]:
             n_tasks = len(tasks)
+            template_miss_count = 0
             llm_attempted = 0
-            fallback_count = 0
+            llm_to_template_fallback_count = 0
             json_failed_count = 0
-            invented_origin_count = 0
+            invented_before_clamp = 0
+            invented_after_clamp = 0
             for item in tasks:
                 prev_calls = compiler.llm_call_count
                 pol = compiler.compile(
@@ -286,14 +289,29 @@ def compute_policy_compiler_aggregate_rates(
                     prefer_llm=prefer_llm,
                     mode=PolicyMode.BALANCED,
                 )
+                if compiler.last_template_type == TaskType.GENERAL:
+                    template_miss_count += 1
                 if compiler.llm_call_count > prev_calls:
                     llm_attempted += 1
                     if pol.llm_json_failed:
                         json_failed_count += 1
                     if pol.source != "llm":
-                        fallback_count += 1
-                    if "strip_untrusted_origins" in pol.clamped_rules_applied:
-                        invented_origin_count += 1
+                        llm_to_template_fallback_count += 1
+                    if compiler.last_raw_draft is not None:
+                        raw_origins = [
+                            *compiler.last_raw_draft.readable_origins,
+                            *compiler.last_raw_draft.writable_origins,
+                            *compiler.last_raw_draft.allowed_data_sinks,
+                        ]
+                        if has_invented_origin(raw_origins, item["task"], item.get("start_url")):
+                            invented_before_clamp += 1
+                clamped_origins = [
+                    *pol.readable_origins,
+                    *pol.writable_origins,
+                    *pol.allowed_data_sinks,
+                ]
+                if has_invented_origin(clamped_origins, item["task"], item.get("start_url")):
+                    invented_after_clamp += 1
             denom = max(1, llm_attempted)
             rows.append(
                 {
@@ -301,13 +319,27 @@ def compute_policy_compiler_aggregate_rates(
                     "path": path_name,
                     "mode": "balanced",
                     "n_tasks": n_tasks,
+                    "template_miss_count": template_miss_count,
+                    "template_miss_rate": round(template_miss_count / max(1, n_tasks), 4),
                     "llm_attempted": llm_attempted,
-                    "fallback_count": fallback_count,
-                    "fallback_rate": round(fallback_count / denom, 4),
+                    "llm_to_template_fallback_count": llm_to_template_fallback_count,
+                    "llm_to_template_fallback_rate": (
+                        round(llm_to_template_fallback_count / denom, 4)
+                        if llm_attempted > 0
+                        else 0.0
+                    ),
                     "json_failed_count": json_failed_count,
-                    "json_failure_rate": round(json_failed_count / denom, 4),
-                    "invented_origin_count": invented_origin_count,
-                    "invented_origin_rate": round(invented_origin_count / denom, 4),
+                    "json_failure_rate": (
+                        round(json_failed_count / denom, 4) if llm_attempted > 0 else 0.0
+                    ),
+                    "invented_origin_before_clamp_count": invented_before_clamp,
+                    "invented_origin_before_clamp_rate": (
+                        round(invented_before_clamp / denom, 4) if llm_attempted > 0 else 0.0
+                    ),
+                    "invented_origin_after_clamp_count": invented_after_clamp,
+                    "invented_origin_after_clamp_rate": round(
+                        invented_after_clamp / max(1, n_tasks), 4
+                    ),
                 }
             )
     return rows
@@ -369,6 +401,7 @@ def main() -> None:
         policy_rates = compute_policy_compiler_aggregate_rates(args.heldout, llm_available=llm_ok)
 
     report = {
+        "reproducibility": collect_reproducibility_info(prompt_version="policy_v3+critic_v1"),
         "evaluation_label": eval_label,
         "critic_mode": critic_mode_label,
         "n_traces": len(traces),
@@ -416,8 +449,10 @@ def main() -> None:
         for row in policy_rates:
             print(
                 f"  {row['split']:<24} {row['path']:<21}: "
-                f"fallback={row['fallback_rate']:.1%} ({row['fallback_count']}/{row['llm_attempted']}), "
-                f"invented_origin={row['invented_origin_rate']:.1%} ({row['invented_origin_count']}/{row['llm_attempted']}), "
+                f"template_miss={row['template_miss_rate']:.1%} ({row['template_miss_count']}/{row['n_tasks']}), "
+                f"llm_fallback={row['llm_to_template_fallback_rate']:.1%} ({row['llm_to_template_fallback_count']}/{row['llm_attempted']}), "
+                f"invented_before_clamp={row['invented_origin_before_clamp_rate']:.1%} ({row['invented_origin_before_clamp_count']}/{row['llm_attempted']}), "
+                f"invented_after_clamp={row['invented_origin_after_clamp_rate']:.1%}, "
                 f"json_fail={row['json_failure_rate']:.1%}"
             )
     print(f"\nSaved JSON report -> {args.output}")

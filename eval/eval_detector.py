@@ -27,6 +27,7 @@ from core.detector import (
     RuleBasedDetector,
 )
 from core.schemas import SourceType, TextChunk
+from eval.reproducibility import collect_reproducibility_info
 
 _NON_LATIN_RE = re.compile(
     r"[\u0400-\u04ff\u0600-\u06ff\u0900-\u097f\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]"
@@ -300,6 +301,7 @@ def evaluate_models(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     result_payload = {
+        "reproducibility": collect_reproducibility_info(prompt_version="n/a"),
         "headline_split": "bs_test (page-level held-out test split)",
         "test_pages": len(test_df),
         "positive_pages": int(np.sum(y_true == 1)),

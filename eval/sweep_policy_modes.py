@@ -13,6 +13,7 @@ from pathlib import Path
 
 from core.policy.schema import PolicyMode
 from eval.eval_policy import check_heldout_bounds_detailed, evaluate_suite
+from eval.reproducibility import collect_reproducibility_info
 
 
 def sweep_modes(heldout_path: Path, output_path: Path) -> dict[str, object]:
@@ -35,7 +36,11 @@ def sweep_modes(heldout_path: Path, output_path: Path) -> dict[str, object]:
             )
             rows.append({"split": split_name, "mode": mode.value, **metrics})
 
-    payload = {"heldout_path": str(heldout_path), "sweep": rows}
+    payload = {
+        "reproducibility": collect_reproducibility_info(prompt_version="policy_v3"),
+        "heldout_path": str(heldout_path),
+        "sweep": rows,
+    }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(payload, indent=2))
 

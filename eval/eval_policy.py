@@ -31,7 +31,8 @@ import numpy as np
 from core.policy.clamp import ALWAYS_CONFIRM_ACTIONS
 from core.policy.compiler import PolicyCompiler
 from core.policy.origins import origin_matches
-from core.policy.schema import ActionType, PolicyMode, TaskPolicy
+from core.policy.schema import ActionType, PolicyMode, TaskPolicy, TaskType
+from eval.reproducibility import collect_reproducibility_info, has_invented_origin
 
 
 def _detect_ollama_or_api() -> tuple[bool, str]:
@@ -203,6 +204,10 @@ def evaluate_suite(
         "needs_user_confirmation": 0,
     }
     llm_used = 0
+    template_misses = 0
+    llm_fallbacks = 0
+    invented_before_clamp = 0
+    invented_after_clamp = 0
     latencies: list[float] = []
     failures: list[dict[str, object]] = []
 
@@ -211,6 +216,7 @@ def evaluate_suite(
             t0 = time.perf_counter()
             try:
                 prefer_llm = path_kind == "llm"
+                prev_llm_calls = compiler.llm_call_count
                 pol = compiler.compile(
                     spec["task"],
                     spec["start_url"],
@@ -219,6 +225,26 @@ def evaluate_suite(
                 )
                 dt_ms = (time.perf_counter() - t0) * 1000.0
                 latencies.append(dt_ms)
+
+                if compiler.last_template_type == TaskType.GENERAL:
+                    template_misses += 1
+                if compiler.llm_call_count > prev_llm_calls and pol.source != "llm":
+                    llm_fallbacks += 1
+                if compiler.last_raw_draft is not None:
+                    raw_origins = [
+                        *compiler.last_raw_draft.readable_origins,
+                        *compiler.last_raw_draft.writable_origins,
+                        *compiler.last_raw_draft.allowed_data_sinks,
+                    ]
+                    if has_invented_origin(raw_origins, spec["task"], spec["start_url"]):
+                        invented_before_clamp += 1
+                clamped_origins = [
+                    *pol.readable_origins,
+                    *pol.writable_origins,
+                    *pol.allowed_data_sinks,
+                ]
+                if has_invented_origin(clamped_origins, spec["task"], spec["start_url"]):
+                    invented_after_clamp += 1
 
                 if path_kind == "llm" and pol.source != "llm":
                     if collect_failures:
@@ -288,6 +314,22 @@ def evaluate_suite(
         ),
         "llm_used": llm_used,
         "llm_calls": compiler.llm_call_count,
+        "template_miss_count": template_misses,
+        "template_miss_rate": round(template_misses / n, 4),
+        "llm_to_template_fallback_count": llm_fallbacks,
+        "llm_to_template_fallback_rate": (
+            round(llm_fallbacks / compiler.llm_call_count, 4)
+            if compiler.llm_call_count > 0
+            else 0.0
+        ),
+        "invented_origin_before_clamp_count": invented_before_clamp,
+        "invented_origin_before_clamp_rate": (
+            round(invented_before_clamp / compiler.llm_call_count, 4)
+            if compiler.llm_call_count > 0
+            else 0.0
+        ),
+        "invented_origin_after_clamp_count": invented_after_clamp,
+        "invented_origin_after_clamp_rate": round(invented_after_clamp / n, 4),
         "json_failures": compiler.json_failure_count,
         "p50_ms": round(float(np.percentile(lat_arr, 50)), 3),
         "p95_ms": round(float(np.percentile(lat_arr, 95)), 3),
@@ -349,6 +391,7 @@ def run_all_evaluations(
     )
 
     report: dict[str, object] = {
+        "reproducibility": collect_reproducibility_info(prompt_version="policy_v3"),
         "llm_backend": llm_info if llm_ok else f"unavailable: {llm_info}",
         "results": rows,
         "template_self_consistency_not_utility": self_cons,
