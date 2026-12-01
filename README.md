@@ -9,6 +9,7 @@ AgentGuard v2 is an open, free defense layer for AI browser agents featuring:
 - **Phase 1 (Complete):** Preprocessor, DOM/URL chunker (`11` source types with exact character offsets), rule-based detector baseline with content-hash LRU cache, FastAPI `/analyze` + `/events` endpoints, SQLite (`SQLModel`) audit log, and automated tests.
 - **Phase 2 (Complete):** Public dataset preparation (`perplexity-ai/browsesafe-bench`, `xTRam1/safe-guard-prompt-injection`, `deepset/prompt-injections`) with distractor/visible-disguise/paraphrase/multilingual augmentations, fine-tuned `distilbert-base-multilingual-cased` chunk detector, ONNX FP32 + INT8 export, temperature scaling + FPR threshold calibration on `bs_val`, and `make eval-detector` benchmark on `bs_test` (`3,680` pages).
 - **Phase 3, 3.5, 3.6, 3.7 & 3.8 (Complete):** Task-Scoped Policy Compiler (`core/policy/`) compiled strictly from trusted `(task, start_url)` via templates + JSON-schema Ollama (`qwen2.5:3b` on GPU) / Gemini path with fallback, hardened exact-origin parser (`origins.py`), configurable `strict`/`balanced`/`permissive` policy modes (`clamp.py`), `POST /policy/compile` + SQLite `PolicyRecord` persistence, 35-task **template self-consistency** suite (`not a utility result`), independent 60-task **author-labeled (pending review)** held-out dev/test evaluation (`make eval-policy`), 3-iteration dev-only prompt tuning (`docs/prompts/`), and frozen `heldout_test` comparison (`template` vs `llm` vs `template+llm_fallback`).
+- **Phase 4 (Complete):** Action Gate + Risk-Tiered Critic (`core/gate/`): metadata-based pre-gate action classification (`classify.py`), chunk provenance taint tracking (`taint.py`), deterministic Layer A rules (`rules.py`) with dynamic read-only origin admission and policy-miss escalation, metadata-only Layer B `ActionCritic` (`qwen2.5:3b` via Ollama, failing closed as `"critic: fail-closed fallback, no LLM"`), default-deny timed confirmations (`confirmation.py`), SQLite-backed FastAPI endpoints (`/gate/session`, `/gate/check`, `/confirmations*`), and `make eval-gate` evaluation on 36 `"unit-level traces, not the final security evaluation"` traces (`balanced` live `qwen2.5:3b`: `0.0%` benign blocks, `100%` malicious prevented, `100%` block precision, `0.144 ms` p50 fast path).
 
 ## Quickstart
 ```bash
@@ -32,6 +33,9 @@ make eval-detector
 make eval-policy
 make sweep-policy
 
+# Phase 4: Action Gate & Critic trace evaluation
+make eval-gate
+
 # Start the FastAPI audit & analysis service
 make api
 ```
@@ -50,8 +54,8 @@ make api
    ```
 
 ## Repository Structure
-- `core/` — Preprocessor, DOM chunker, rule/ONNX/HF/ensemble detectors, schemas, and `core/policy/` (Task-Scoped Policy Compiler)
-- `api/` — FastAPI app, SQLModel database (`ScanEvent`, `ChunkRecord`, `PolicyRecord`), audit log queries
+- `core/` — Preprocessor, DOM chunker, rule/ONNX/HF/ensemble detectors, schemas, `core/policy/` (Task-Scoped Policy Compiler), and `core/gate/` (Action Gate, Taint Tracker, Risk-Tiered Critic)
+- `api/` — FastAPI app (`/analyze`, `/policy/compile`, `/gate/session`, `/gate/check`, `/confirmations`), SQLModel database (`ScanEvent`, `ChunkRecord`, `PolicyRecord`, `GateSessionRecord`, `GateDecisionRecord`, `ConfirmationRecord`), audit log queries
 - `training/` — Public dataset prep, robustness augmentations, encoder fine-tuning, ONNX export & FPR calibration
 - `eval/` — Reproducible `eval_detector.py` benchmark runner and real `eval/results/` outputs
 - `tests/` — Pytest unit and API integration tests
