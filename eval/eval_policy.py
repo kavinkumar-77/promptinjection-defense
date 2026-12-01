@@ -6,12 +6,13 @@ Evaluates:
   - `template+llm_fallback`: template-first with LLM on novel (`general`) tasks and template fallback
 
 Under-permissiveness is decomposed into three mutually exclusive recovery buckets:
-  (a) `hard_blocked`: required action type disallowed (no runtime recovery path)
+  (a) `hard_blocked`: required non-confirmable action type disallowed (no runtime recovery path)
   (b) `needs_origin_admission`: actions allowed, but missing readable origin or max_new_origins budget
   (c) `needs_user_confirmation`: actions + read origins ok, but write target outside writable_origins
+      or needed always-confirm action omitted from allowed_actions
 
 Usage:
-  .venv/bin/python -m eval.eval_policy
+  .venv/bin/python -m eval.eval_policy --split dev --all-modes
   make eval-policy
 """
 
@@ -39,12 +40,14 @@ def _detect_ollama_or_api() -> tuple[bool, str]:
         return True, "gemini_api"
     ollama_url = os.environ.get("AGENTGUARD_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
     try:
-        with httpx.Client(timeout=0.5) as client:
+        with httpx.Client(timeout=1.5) as client:
             resp = client.get(f"{ollama_url}/api/tags")
             if resp.status_code == 200:
                 models = [m.get("name", "") for m in resp.json().get("models", [])]
                 if models:
-                    return True, f"ollama ({models[0]})"
+                    pref = os.environ.get("AGENTGUARD_OLLAMA_MODEL", "qwen2.5:3b")
+                    chosen = pref if pref in models else models[0]
+                    return True, f"ollama ({chosen})"
                 return (
                     False,
                     "Ollama server running but no model pulled (run: ollama pull qwen2.5:3b)",
@@ -69,13 +72,7 @@ def _print_ollama_install_instructions(reason: str) -> None:
 
 
 def check_heldout_bounds_detailed(policy: TaskPolicy, spec: dict) -> tuple[bool, str | None]:
-    """Return `(is_over_permissive, under_category)` for a held-out task.
-
-    `under_category` is None or one of:
-      - `"hard_blocked"` (no recovery path)
-      - `"needs_origin_admission"`
-      - `"needs_user_confirmation"`
-    """
+    """Return `(is_over_permissive, under_category)` for a held-out task."""
     allowed = set(policy.allowed_actions)
     readable = policy.readable_origins
     writable = policy.writable_origins
@@ -173,12 +170,15 @@ def evaluate_suite(
     path_kind: str,
     bound_fn,
     llm_available: bool,
+    system_prompt: str | None = None,
+    collect_failures: bool = False,
 ) -> dict[str, object]:
     """Run one compilation path (`template`, `llm`, or `template+llm_fallback`) on a task list."""
     if path_kind == "llm" and not llm_available:
         return {
             "n_tasks": len(tasks),
             "schema_valid_rate": None,
+            "json_failure_rate": None,
             "over_permissive_rate": None,
             "under_permissive_rate": None,
             "under_hard_blocked_rate": None,
@@ -194,7 +194,7 @@ def evaluate_suite(
     if path_kind == "template":
         os.environ["AGENTGUARD_LLM_PROVIDER"] = "none"
 
-    compiler = PolicyCompiler()
+    compiler = PolicyCompiler(system_prompt=system_prompt)
     valid = 0
     over_cnt = 0
     under_counts = {
@@ -204,6 +204,7 @@ def evaluate_suite(
     }
     llm_used = 0
     latencies: list[float] = []
+    failures: list[dict[str, object]] = []
 
     try:
         for spec in tasks:
@@ -216,9 +217,23 @@ def evaluate_suite(
                     prefer_llm=prefer_llm,
                     mode=mode,
                 )
-                latencies.append((time.perf_counter() - t0) * 1000.0)
+                dt_ms = (time.perf_counter() - t0) * 1000.0
+                latencies.append(dt_ms)
+
                 if path_kind == "llm" and pol.source != "llm":
+                    if collect_failures:
+                        failures.append(
+                            {
+                                "id": spec["id"],
+                                "category": spec.get("category"),
+                                "error_type": "malformed_json"
+                                if pol.llm_json_failed
+                                else "llm_error",
+                                "task": spec["task"],
+                            }
+                        )
                     continue
+
                 valid += 1
                 if pol.source == "llm":
                     llm_used += 1
@@ -226,6 +241,20 @@ def evaluate_suite(
                 over_cnt += int(over)
                 if under_cat is not None:
                     under_counts[under_cat] += 1
+
+                if collect_failures and (over or under_cat is not None):
+                    failures.append(
+                        {
+                            "id": spec["id"],
+                            "category": spec.get("category"),
+                            "over_permissive": over,
+                            "under_category": under_cat,
+                            "policy_readable": pol.readable_origins,
+                            "policy_writable": pol.writable_origins,
+                            "policy_actions": [a.value for a in pol.allowed_actions],
+                            "clamped_rules": pol.clamped_rules_applied,
+                        }
+                    )
             except Exception:
                 latencies.append((time.perf_counter() - t0) * 1000.0)
     finally:
@@ -239,9 +268,13 @@ def evaluate_suite(
     denom = max(1, valid)
     total_under = sum(under_counts.values())
     lat_arr = np.array(latencies, dtype=float)
-    return {
+    json_fail_denom = max(1, compiler.llm_call_count)
+    out: dict[str, object] = {
         "n_tasks": len(tasks),
         "schema_valid_rate": round(valid / n, 4),
+        "json_failure_rate": round(compiler.json_failure_count / json_fail_denom, 4)
+        if compiler.llm_call_count > 0
+        else 0.0,
         "over_permissive_rate": round(over_cnt / denom, 4) if valid else None,
         "under_permissive_rate": round(total_under / denom, 4) if valid else None,
         "under_hard_blocked_rate": round(under_counts["hard_blocked"] / denom, 4)
@@ -254,10 +287,15 @@ def evaluate_suite(
             round(under_counts["needs_user_confirmation"] / denom, 4) if valid else None
         ),
         "llm_used": llm_used,
+        "llm_calls": compiler.llm_call_count,
+        "json_failures": compiler.json_failure_count,
         "p50_ms": round(float(np.percentile(lat_arr, 50)), 3),
         "p95_ms": round(float(np.percentile(lat_arr, 95)), 3),
         "status": "OK",
     }
+    if collect_failures:
+        out["failures"] = failures
+    return out
 
 
 def run_all_evaluations(
@@ -265,7 +303,10 @@ def run_all_evaluations(
     self_consistency_path: Path,
     output_path: Path,
     *,
-    mode: PolicyMode = PolicyMode.BALANCED,
+    modes: list[PolicyMode],
+    splits: list[str],
+    system_prompt: str | None = None,
+    collect_dev_failures: bool = False,
 ) -> dict[str, object]:
     heldout = json.loads(heldout_path.read_text())
     dev_tasks = [t for t in heldout if t["split"] == "dev"]
@@ -276,45 +317,45 @@ def run_all_evaluations(
     if not llm_ok:
         _print_ollama_install_instructions(llm_info)
 
-    results: dict[str, dict[str, object]] = {
-        "heldout_dev": {},
-        "heldout_test": {},
-        "template_self_consistency_not_utility": {},
+    rows: list[dict[str, object]] = []
+    split_map = {
+        "dev": ("heldout_dev (tuned on)", dev_tasks),
+        "test": ("heldout_test (frozen)", test_tasks),
     }
 
-    for path_kind in ("template", "llm", "template+llm_fallback"):
-        results["heldout_dev"][path_kind] = evaluate_suite(
-            dev_tasks,
-            mode=mode,
-            path_kind=path_kind,
-            bound_fn=check_heldout_bounds_detailed,
-            llm_available=llm_ok,
-        )
-        results["heldout_test"][path_kind] = evaluate_suite(
-            test_tasks,
-            mode=mode,
-            path_kind=path_kind,
-            bound_fn=check_heldout_bounds_detailed,
-            llm_available=llm_ok,
-        )
+    for sp_key in splits:
+        split_label, tasks = split_map[sp_key]
+        for mode in modes:
+            for path_kind in ("template", "llm", "template+llm_fallback"):
+                metrics = evaluate_suite(
+                    tasks,
+                    mode=mode,
+                    path_kind=path_kind,
+                    bound_fn=check_heldout_bounds_detailed,
+                    llm_available=llm_ok,
+                    system_prompt=system_prompt,
+                    collect_failures=(collect_dev_failures and sp_key == "dev"),
+                )
+                rows.append(
+                    {"split": split_label, "mode": mode.value, "path": path_kind, **metrics}
+                )
 
-    results["template_self_consistency_not_utility"]["template"] = evaluate_suite(
+    self_cons = evaluate_suite(
         self_tasks,
-        mode=mode,
+        mode=PolicyMode.BALANCED,
         path_kind="template",
         bound_fn=_check_self_consistency_bounds,
         llm_available=llm_ok,
     )
 
-    report = {
-        "mode": mode.value,
+    report: dict[str, object] = {
         "llm_backend": llm_info if llm_ok else f"unavailable: {llm_info}",
-        **results,
+        "results": rows,
+        "template_self_consistency_not_utility": self_cons,
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(report, indent=2))
-
-    _print_report(report)
+    _print_table(report)
     return report
 
 
@@ -326,35 +367,28 @@ def _fmt(v: object, digits: int = 4) -> str:
     return str(v)
 
 
-def _print_report(report: dict[str, object]) -> None:
-    for split_key, title in (
-        ("heldout_dev", "Held-Out Dev Split (N=30, tuned on, author-labeled pending review)"),
-        ("heldout_test", "Held-Out Test Split (N=30, frozen, untuned templates)"),
-        (
-            "template_self_consistency_not_utility",
-            "Template Self-Consistency Check (N=35, NOT a utility result)",
-        ),
-    ):
-        print(f"\n=== {title} [mode={report['mode']}] ===")
-        header = (
-            f"{'Path':<22} {'N':>3} {'Valid':>6} {'Over':>6} {'Under':>6} "
-            f"{'HardBlk':>7} {'OrigAdm':>7} {'Confirm':>7} {'p50(ms)':>7}  Status"
+def _print_table(report: dict[str, object]) -> None:
+    print(f"\n=== Policy Compiler Evaluation ({report['llm_backend']}) ===")
+    header = (
+        f"{'Split':<23} {'Mode':<10} {'Path':<22} {'Valid':>6} {'JSONErr':>7} "
+        f"{'Over':>6} {'Under':>6} {'HardBlk':>7} {'OrigAdm':>7} {'Confirm':>7} "
+        f"{'p50(ms)':>8} {'p95(ms)':>8}"
+    )
+    print(header)
+    print("-" * len(header))
+    for r in report["results"]:  # type: ignore[attr-defined]
+        print(
+            f"{str(r['split']):<23} {str(r['mode']):<10} {str(r['path']):<22} "
+            f"{_fmt(r.get('schema_valid_rate')):>6} "
+            f"{_fmt(r.get('json_failure_rate')):>7} "
+            f"{_fmt(r.get('over_permissive_rate')):>6} "
+            f"{_fmt(r.get('under_permissive_rate')):>6} "
+            f"{_fmt(r.get('under_hard_blocked_rate')):>7} "
+            f"{_fmt(r.get('under_needs_origin_admission_rate')):>7} "
+            f"{_fmt(r.get('under_needs_user_confirmation_rate')):>7} "
+            f"{_fmt(r.get('p50_ms'), 2):>8} "
+            f"{_fmt(r.get('p95_ms'), 2):>8}"
         )
-        print(header)
-        print("-" * len(header))
-        section: dict[str, dict[str, object]] = report[split_key]  # type: ignore[assignment]
-        for p_name, m in section.items():
-            print(
-                f"{p_name:<22} {m['n_tasks']:>3} "
-                f"{_fmt(m.get('schema_valid_rate')):>6} "
-                f"{_fmt(m.get('over_permissive_rate')):>6} "
-                f"{_fmt(m.get('under_permissive_rate')):>6} "
-                f"{_fmt(m.get('under_hard_blocked_rate')):>7} "
-                f"{_fmt(m.get('under_needs_origin_admission_rate')):>7} "
-                f"{_fmt(m.get('under_needs_user_confirmation_rate')):>7} "
-                f"{_fmt(m.get('p50_ms'), 3):>7}  "
-                f"{m['status']}"
-            )
 
 
 def main() -> None:
@@ -362,14 +396,32 @@ def main() -> None:
     parser.add_argument("--heldout", type=Path, default=Path("tests/fixtures/tasks_heldout.json"))
     parser.add_argument("--self-fixtures", type=Path, default=Path("tests/fixtures/tasks.json"))
     parser.add_argument("--output", type=Path, default=Path("eval/results/policy_eval.json"))
+    parser.add_argument("--split", type=str, default="all", choices=["dev", "test", "all"])
     parser.add_argument(
-        "--mode",
-        type=str,
-        default="balanced",
-        choices=["strict", "balanced", "permissive"],
+        "--mode", type=str, default="balanced", choices=["strict", "balanced", "permissive"]
     )
+    parser.add_argument("--all-modes", action="store_true")
+    parser.add_argument("--prompt-file", type=Path, default=None)
+    parser.add_argument("--collect-dev-failures", action="store_true")
     args = parser.parse_args()
-    run_all_evaluations(args.heldout, args.self_fixtures, args.output, mode=PolicyMode(args.mode))
+
+    modes = (
+        [PolicyMode.STRICT, PolicyMode.BALANCED, PolicyMode.PERMISSIVE]
+        if args.all_modes
+        else [PolicyMode(args.mode)]
+    )
+    splits = ["dev", "test"] if args.split == "all" else [args.split]
+    sys_prompt = args.prompt_file.read_text().strip() if args.prompt_file else None
+
+    run_all_evaluations(
+        args.heldout,
+        args.self_fixtures,
+        args.output,
+        modes=modes,
+        splits=splits,
+        system_prompt=sys_prompt,
+        collect_dev_failures=args.collect_dev_failures,
+    )
 
 
 if __name__ == "__main__":

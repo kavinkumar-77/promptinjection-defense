@@ -17,7 +17,13 @@ import ipaddress
 from urllib.parse import urlparse
 
 from core.policy.origins import is_punycode_or_non_ascii_idn, normalize_origin, origin_matches
-from core.policy.schema import LOW_RISK_DEFAULT_ACTIONS, ActionType, PolicyMode, TaskPolicy
+from core.policy.schema import (
+    LOW_RISK_DEFAULT_ACTIONS,
+    ActionType,
+    PolicyMode,
+    TaskPolicy,
+    TaskType,
+)
 from core.policy.templates import extract_task_origins
 
 ALWAYS_CONFIRM_ACTIONS: tuple[ActionType, ...] = (
@@ -138,28 +144,31 @@ def clamp_policy(
     )
 
     writable: list[str] = []
-    if eff_mode == PolicyMode.STRICT:
-        allowed_write_pool = [start_origin] if start_origin else []
-    elif eff_mode == PolicyMode.BALANCED:
-        allowed_write_pool = trusted_origins
+    if policy.task_type in {TaskType.READ_SUMMARIZE, TaskType.SEARCH, TaskType.COMPARE}:
+        if raw_writable and "clamp_readonly_task_writable_origins" not in applied:
+            applied.append("clamp_readonly_task_writable_origins")
     else:
-        # Permissive: allow trusted origins plus sanitized readable origins already proposed writable
-        allowed_write_pool = list(dict.fromkeys([*trusted_origins, *readable]))
+        if eff_mode == PolicyMode.STRICT:
+            allowed_write_pool = [start_origin] if start_origin else []
+        else:
+            # Both balanced and permissive restrict writable_origins to trusted (start_url + task) origins;
+            # LLM-hallucinated external origins are never permitted as writable without user confirmation.
+            allowed_write_pool = trusted_origins
 
-    for w_orig in raw_writable:
-        if not _matches_any(w_orig, allowed_write_pool):
-            rule_tag = (
-                "strict_clamp_non_start_writable_origin"
-                if eff_mode == PolicyMode.STRICT
-                else "clamp_external_writable_origin"
-            )
-            if rule_tag not in applied:
-                applied.append(rule_tag)
-            continue
-        if w_orig not in readable:
-            readable.append(w_orig)
-        if w_orig not in writable:
-            writable.append(w_orig)
+        for w_orig in raw_writable:
+            if not _matches_any(w_orig, allowed_write_pool):
+                rule_tag = (
+                    "strict_clamp_non_start_writable_origin"
+                    if eff_mode == PolicyMode.STRICT
+                    else "clamp_external_writable_origin"
+                )
+                if rule_tag not in applied:
+                    applied.append(rule_tag)
+                continue
+            if w_orig not in readable:
+                readable.append(w_orig)
+            if w_orig not in writable:
+                writable.append(w_orig)
 
     # 3. Clamp data sinks: must be sanitized AND exact-match subset of writable_origins
     raw_sinks = _sanitize_origin_list(

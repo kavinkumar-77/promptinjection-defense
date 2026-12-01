@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 3.8 — Live Ollama Prompt Tuning, Adversarial Clamp Tests & Frozen Test Run (2026-12-01)
+- Verified Ollama (`qwen2.5:3b`, `Q4_K_M`, `2,166 MiB` VRAM on RTX 4050 GPU, `34.6 ms` warm chat latency) and added malformed JSON failure counting + fallback tracking (`llm_json_failed`, `json_failure_rate`) in `core/policy/compiler.py` and `eval/eval_policy.py`.
+- Conducted 3 dev-only prompt tuning iterations (`docs/prompts/policy_v1.txt`, `policy_v2.txt`, `policy_v3.txt` + `docs/prompts/README.md`) on `heldout_dev`, froze `v3`, and documented dev LLM failure modes (`eval/results/llm_dev_failure_analysis.json`, `.md`).
+- Hardened `core/policy/clamp.py` so `read_summarize`/`search`/`compare` always enforce `writable_origins=[]` and `permissive` mode restricts `writable_origins` to trusted `(start_url + task)` origins; added mocked + live adversarial task-override clamp tests and malformed JSON tests in `tests/test_policy.py`.
+- Ran `heldout_test` (`N=30`, frozen) once across all 3 methods (`template`, `llm`, `template+llm_fallback`) and all 3 modes (`strict`, `balanced`, `permissive`) saved in `eval/results/policy_eval.json`: in `balanced`, `template` had `Over=0.0000, Under=0.3667 (HardBlk=0.3000), p50=0.17 ms`, `llm` had `Over=0.0000, Under=0.3000 (HardBlk=0.0333), p50=1599.81 ms`, and `template+llm_fallback` achieved `Over=0.0000, Under=0.2333 (HardBlk=0.0333, OrigAdm=0.0333, Confirm=0.1667)`.
+
 ## Phase 3.7 — Confirmable Bucketing, Default Low-Risk Actions & Read-Only Search (2026-12-01)
 - Fixed `eval/eval_policy.py` bucketing so needed `ALWAYS_CONFIRM_ACTIONS` (`purchase`, `send`, `delete`, `download`, `credential_entry`) omitted from `allowed_actions` land in `needs_user_confirmation` rather than `hard_blocked`; added parametrized synthetic bucket tests for all 5 actions.
 - Enforced `LOW_RISK_DEFAULT_ACTIONS` (`read`, `scroll`, `extract`, `click`, `navigate`, `go_back`, `wait`) in `core/policy/schema.py`, `templates.py`, and `clamp.py` so templates/clamping only restrict risky action types.

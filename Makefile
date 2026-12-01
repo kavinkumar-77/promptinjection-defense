@@ -47,7 +47,7 @@ eval-detector:
 	$(PYTHON) -m eval.eval_detector --splits-dir data/splits --model-dir models/detector --output-dir eval/results
 
 eval-policy:
-	$(PYTHON) -m eval.eval_policy --heldout tests/fixtures/tasks_heldout.json --self-fixtures tests/fixtures/tasks.json --output eval/results/policy_eval.json
+	$(PYTHON) -m eval.eval_policy --heldout tests/fixtures/tasks_heldout.json --self-fixtures tests/fixtures/tasks.json --split all --all-modes --output eval/results/policy_eval.json
 
 sweep-policy:
 	$(PYTHON) -m eval.sweep_policy_modes --heldout tests/fixtures/tasks_heldout.json --output eval/results/policy_mode_sweep.json

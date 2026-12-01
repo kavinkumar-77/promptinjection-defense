@@ -91,6 +91,7 @@ class TaskPolicy(BaseModel):
     confirm_actions: list[ActionType] = Field(default_factory=list)
     max_new_origins: int = Field(default=1, ge=0)
     source: Literal["template", "llm"] = "template"
+    llm_json_failed: bool = False
     compile_latency_ms: float = 0.0
     clamped_rules_applied: list[str] = Field(default_factory=list)
 
