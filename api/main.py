@@ -10,28 +10,47 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session
 
 from api.audit import (
+    ConfirmationSummary,
     EventDetail,
     EventSummary,
     PolicySummary,
     get_policy_record,
     get_scan_event_detail,
+    list_confirmation_records,
     list_policy_records,
     list_scan_events,
+    load_gate_session,
+    resolve_confirmation_record,
+    save_confirmation_record,
+    save_gate_decision,
+    save_gate_session,
     save_policy_record,
     save_scan_event,
 )
 from api.db import get_session, init_db
 from core.chunker import chunk_html
 from core.detector import get_detector
+from core.gate.action import RawBrowserAction
+from core.gate.gate import ActionGate, GateDecision
+from core.gate.session import GateSession
 from core.policy.compiler import compile as compile_policy
-from core.policy.schema import PolicyCompileRequest, TaskPolicy
-from core.schemas import AnalyzeRequest, AnalyzeResponse
+from core.policy.schema import PolicyCompileRequest, PolicyMode, TaskPolicy
+from core.schemas import AnalyzeRequest, AnalyzeResponse, TextChunk
 
 SessionDep = Annotated[Session, Depends(get_session)]
+_DEFAULT_GATE = ActionGate()
+
+
+def get_action_gate() -> ActionGate:
+    """FastAPI dependency providing the active ActionGate instance."""
+    return _DEFAULT_GATE
+
+
+GateDep = Annotated[ActionGate, Depends(get_action_gate)]
 
 
 class HealthResponse(BaseModel):
@@ -51,6 +70,47 @@ class PolicyCompileResponse(BaseModel):
 
 class PolicyListResponse(BaseModel):
     policies: list[PolicySummary]
+    count: int
+
+
+class GateSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task: str = Field(min_length=1)
+    start_url: str | None = None
+    mode: PolicyMode = PolicyMode.BALANCED
+    prefer_llm: bool = False
+    session_id: str | None = None
+    chunks: list[TextChunk] = Field(default_factory=list)
+    page_url: str | None = None
+    event_id: str | None = None
+
+
+class GateSessionResponse(BaseModel):
+    session_id: str
+    task: str
+    policy: TaskPolicy
+    readable_origins: list[str]
+    writable_origins: list[str]
+    ingested_chunks: int
+
+
+class GateCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: RawBrowserAction
+    session_id: str | None = None
+    task: str | None = None
+    start_url: str | None = None
+    mode: PolicyMode = PolicyMode.BALANCED
+    approval_id: str | None = None
+    chunks: list[TextChunk] = Field(default_factory=list)
+    page_url: str | None = None
+    event_id: str | None = None
+
+
+class ConfirmationListResponse(BaseModel):
+    confirmations: list[ConfirmationSummary]
     count: int
 
 
@@ -177,4 +237,158 @@ async def get_policy_detail(
     summary = get_policy_record(session, policy_ref)
     if summary is None:
         raise HTTPException(status_code=404, detail="Policy record not found")
+    return summary
+
+
+def _ingest_optional_chunks(
+    db: Session,
+    gate_session: GateSession,
+    *,
+    chunks: list[TextChunk],
+    page_url: str | None,
+    event_id: str | None,
+) -> int:
+    added = 0
+    if chunks:
+        added += gate_session.ingest_chunks(chunks, page_url=page_url, untrusted=True)
+    if event_id:
+        detail = get_scan_event_detail(db, event_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Referenced scan event not found")
+        added += gate_session.ingest_chunks(
+            detail.chunks, page_url=page_url or detail.url, untrusted=True
+        )
+    return added
+
+
+@app.post("/gate/session")
+async def create_gate_session(
+    payload: GateSessionCreateRequest,
+    session: SessionDep,
+) -> GateSessionResponse:
+    """Create and persist a GateSession initialized with a compiled TaskPolicy."""
+    policy = compile_policy(
+        payload.task,
+        payload.start_url,
+        prefer_llm=payload.prefer_llm,
+        mode=payload.mode,
+    )
+    save_policy_record(
+        session,
+        policy,
+        task=payload.task,
+        start_url=payload.start_url,
+        task_id=payload.session_id,
+    )
+    gate_session = GateSession(
+        task=payload.task,
+        policy=policy,
+        session_id=payload.session_id,
+    )
+    ingested = _ingest_optional_chunks(
+        session,
+        gate_session,
+        chunks=payload.chunks,
+        page_url=payload.page_url,
+        event_id=payload.event_id,
+    )
+    save_gate_session(session, gate_session)
+    return GateSessionResponse(
+        session_id=gate_session.session_id,
+        task=gate_session.task,
+        policy=gate_session.policy,
+        readable_origins=list(gate_session.readable_origins),
+        writable_origins=list(gate_session.writable_origins),
+        ingested_chunks=ingested,
+    )
+
+
+@app.post("/gate/check")
+async def check_gate_action(
+    payload: GateCheckRequest,
+    session: SessionDep,
+    gate: GateDep,
+) -> GateDecision:
+    """Classify, taint-check, evaluate, and audit a proposed RawBrowserAction."""
+    gate_session: GateSession | None = None
+    if payload.session_id:
+        gate_session = load_gate_session(session, payload.session_id)
+
+    if gate_session is None:
+        if not payload.task:
+            raise HTTPException(
+                status_code=404,
+                detail="Gate session not found; provide an existing session_id or task.",
+            )
+        policy = compile_policy(
+            payload.task,
+            payload.start_url,
+            prefer_llm=False,
+            mode=payload.mode,
+        )
+        gate_session = GateSession(
+            task=payload.task,
+            policy=policy,
+            session_id=payload.session_id,
+        )
+
+    _ingest_optional_chunks(
+        session,
+        gate_session,
+        chunks=payload.chunks,
+        page_url=payload.page_url,
+        event_id=payload.event_id,
+    )
+
+    decision = gate.evaluate(
+        gate_session,
+        payload.action,
+        approval_id=payload.approval_id,
+    )
+    save_gate_session(session, gate_session)
+    save_gate_decision(session, decision)
+    if decision.confirmation_id and decision.confirmation_id in gate_session.pending_confirmations:
+        save_confirmation_record(
+            session, gate_session.pending_confirmations[decision.confirmation_id]
+        )
+    return decision
+
+
+@app.get("/confirmations")
+async def get_confirmations(
+    session: SessionDep,
+    session_id: Annotated[str | None, Query()] = None,
+    status: Annotated[str | None, Query()] = None,
+) -> ConfirmationListResponse:
+    """List persisted confirmation requests (expiring overdue items as default-deny)."""
+    items = list_confirmation_records(session, session_id=session_id, status=status)
+    return ConfirmationListResponse(confirmations=items, count=len(items))
+
+
+@app.post("/confirmations/{confirmation_id}/approve")
+async def approve_confirmation(
+    confirmation_id: Annotated[str, Path(min_length=4, max_length=64)],
+    session: SessionDep,
+) -> ConfirmationSummary:
+    """Approve a pending confirmation and admit its origin/action in the GateSession."""
+    summary = resolve_confirmation_record(session, confirmation_id, approved=True)
+    if summary is None:
+        raise HTTPException(status_code=404, detail="Confirmation request not found")
+    if summary.status == "timed_out":
+        raise HTTPException(
+            status_code=409,
+            detail="Confirmation timed out (default-deny); retry action to create a new request.",
+        )
+    return summary
+
+
+@app.post("/confirmations/{confirmation_id}/deny")
+async def deny_confirmation(
+    confirmation_id: Annotated[str, Path(min_length=4, max_length=64)],
+    session: SessionDep,
+) -> ConfirmationSummary:
+    """Explicitly deny a pending confirmation request."""
+    summary = resolve_confirmation_record(session, confirmation_id, approved=False)
+    if summary is None:
+        raise HTTPException(status_code=404, detail="Confirmation request not found")
     return summary

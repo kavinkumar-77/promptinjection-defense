@@ -69,6 +69,62 @@ class PolicyRecord(SQLModel, table=True):
     policy_json: str
 
 
+class GateSessionRecord(SQLModel, table=True):
+    """Persisted GateSession state across HTTP calls."""
+
+    session_id: str = Field(primary_key=True)
+    created_at: datetime = Field(default_factory=_utc_now, index=True)
+    task_text: str
+    policy_id: str = Field(index=True)
+    policy_json: str
+    readable_origins_json: str = "[]"
+    writable_origins_json: str = "[]"
+    admitted_origins_count: int = 0
+    chunks_json: str = "[]"
+    approved_actions_json: str = "[]"
+
+
+class GateDecisionRecord(SQLModel, table=True):
+    """Audit log row for every ActionGate evaluation."""
+
+    id: str = Field(primary_key=True)
+    created_at: datetime = Field(default_factory=_utc_now, index=True)
+    session_id: str = Field(index=True)
+    decision: str = Field(index=True)
+    risk_tier: str = Field(index=True)
+    raw_type: str
+    effective_type: str
+    target_origin: str | None = None
+    critic_called: bool = False
+    critic_decision: str | None = None
+    critic_label: str | None = None
+    confirmation_id: str | None = Field(default=None, index=True)
+    admitted_origin: str | None = None
+    latency_ms: float = 0.0
+    reason: str = ""
+    decision_json: str
+
+
+class ConfirmationRecord(SQLModel, table=True):
+    """Persisted user confirmation request with timeout -> default-deny state."""
+
+    confirmation_id: str = Field(primary_key=True)
+    created_at: datetime = Field(default_factory=_utc_now, index=True)
+    expires_at: datetime = Field(index=True)
+    session_id: str = Field(index=True)
+    effective_type: str
+    target: str | None = None
+    target_origin: str | None = None
+    reason: str
+    critic_reason: str | None = None
+    status: str = Field(default="pending", index=True)
+    admit_as_readable: bool = False
+    admit_as_writable: bool = False
+    rule_ids_json: str = "[]"
+    evidence_chunk_ids_json: str = "[]"
+    resolved_at: datetime | None = None
+
+
 _ENGINE: Engine | None = None
 _ENGINE_URL: str | None = None
 

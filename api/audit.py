@@ -4,12 +4,22 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
-from api.db import ChunkRecord, PolicyRecord, ScanEvent
+from api.db import (
+    ChunkRecord,
+    ConfirmationRecord,
+    GateDecisionRecord,
+    GateSessionRecord,
+    PolicyRecord,
+    ScanEvent,
+)
+from core.gate.confirmation import approval_signature
+from core.gate.gate import GateDecision
+from core.gate.session import GateSession, PendingConfirmation, SessionChunk
 from core.policy.schema import TaskPolicy
 from core.schemas import AnalyzeResponse, EvidenceSpan, SourceType, TextChunk
 
@@ -237,3 +247,225 @@ def get_policy_record(session: Session, record_id: str) -> PolicySummary | None:
     if row is None:
         return None
     return _to_policy_summary(row)
+
+
+class ConfirmationSummary(BaseModel):
+    """Public confirmation record returned by /confirmations endpoints."""
+
+    confirmation_id: str
+    session_id: str
+    effective_type: str
+    target: str | None = None
+    target_origin: str | None = None
+    reason: str
+    rule_ids: list[str]
+    evidence_chunk_ids: list[str]
+    critic_reason: str | None = None
+    status: str
+    created_at: datetime
+    expires_at: datetime
+    admit_as_readable: bool = False
+    admit_as_writable: bool = False
+    resolved_at: datetime | None = None
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def save_gate_session(db: Session, gate_session: GateSession) -> GateSessionRecord:
+    """Create or update a persisted GateSession in SQLite."""
+    serialized_chunks = [
+        {
+            "chunk": sc.chunk.model_dump(mode="json"),
+            "untrusted": sc.untrusted,
+            "flagged": sc.flagged,
+            "page_url": sc.page_url,
+        }
+        for sc in gate_session.chunks.values()
+    ]
+    rec = db.get(GateSessionRecord, gate_session.session_id)
+    if rec is None:
+        rec = GateSessionRecord(
+            session_id=gate_session.session_id,
+            task_text=gate_session.task,
+            policy_id=gate_session.policy.policy_id,
+            policy_json=gate_session.policy.model_dump_json(),
+        )
+    rec.policy_json = gate_session.policy.model_dump_json()
+    rec.readable_origins_json = json.dumps(gate_session.readable_origins)
+    rec.writable_origins_json = json.dumps(gate_session.writable_origins)
+    rec.admitted_origins_count = gate_session.admitted_origins_count
+    rec.chunks_json = json.dumps(serialized_chunks)
+    rec.approved_actions_json = json.dumps(sorted(gate_session.approved_actions))
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return rec
+
+
+def load_gate_session(db: Session, session_id: str) -> GateSession | None:
+    """Rehydrate a GateSession from SQLite."""
+    rec = db.get(GateSessionRecord, session_id)
+    if rec is None:
+        return None
+    policy = TaskPolicy.model_validate_json(rec.policy_json)
+    gs = GateSession(task=rec.task_text, policy=policy, session_id=rec.session_id)
+    gs.readable_origins = json.loads(rec.readable_origins_json)
+    gs.writable_origins = json.loads(rec.writable_origins_json)
+    gs.admitted_origins_count = rec.admitted_origins_count
+    gs.approved_actions = set(json.loads(rec.approved_actions_json))
+    for item in json.loads(rec.chunks_json):
+        ch = TextChunk.model_validate(item["chunk"])
+        gs.chunks[ch.chunk_id] = SessionChunk(
+            chunk=ch,
+            untrusted=bool(item.get("untrusted", True)),
+            flagged=bool(item.get("flagged", False)),
+            page_url=item.get("page_url"),
+        )
+    return gs
+
+
+def save_gate_decision(db: Session, decision: GateDecision) -> GateDecisionRecord:
+    """Persist an ActionGate decision row to SQLite."""
+    rec = GateDecisionRecord(
+        id=decision.decision_id,
+        session_id=decision.session_id,
+        decision=decision.decision.value,
+        risk_tier=decision.risk_tier.value,
+        raw_type=decision.proposed_action.raw_type,
+        effective_type=decision.proposed_action.effective_type.value,
+        target_origin=decision.proposed_action.target_origin,
+        critic_called=decision.critic_called,
+        critic_decision=(
+            decision.critic_verdict.decision.value if decision.critic_verdict else None
+        ),
+        critic_label=decision.critic_verdict.label if decision.critic_verdict else None,
+        confirmation_id=decision.confirmation_id,
+        admitted_origin=decision.admitted_origin,
+        latency_ms=decision.latency_ms,
+        reason=decision.reason,
+        decision_json=decision.model_dump_json(),
+    )
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return rec
+
+
+def save_confirmation_record(db: Session, pending: PendingConfirmation) -> ConfirmationRecord:
+    """Persist a PendingConfirmation to SQLite."""
+    rec = db.get(ConfirmationRecord, pending.confirmation_id)
+    if rec is None:
+        rec = ConfirmationRecord(
+            confirmation_id=pending.confirmation_id,
+            created_at=_ensure_utc(pending.created_at),
+            expires_at=_ensure_utc(pending.expires_at),
+            session_id=pending.session_id,
+            effective_type=str(pending.effective_type),
+            target=pending.target,
+            target_origin=pending.target_origin,
+            reason=pending.reason,
+            critic_reason=pending.critic_reason,
+            status=pending.status,
+            admit_as_readable=pending.admit_as_readable,
+            admit_as_writable=pending.admit_as_writable,
+            rule_ids_json=json.dumps(pending.rule_ids),
+            evidence_chunk_ids_json=json.dumps(pending.evidence_chunk_ids),
+        )
+    else:
+        rec.status = pending.status
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return rec
+
+
+def _to_confirmation_summary(row: ConfirmationRecord) -> ConfirmationSummary:
+    return ConfirmationSummary(
+        confirmation_id=row.confirmation_id,
+        session_id=row.session_id,
+        effective_type=row.effective_type,
+        target=row.target,
+        target_origin=row.target_origin,
+        reason=row.reason,
+        rule_ids=json.loads(row.rule_ids_json),
+        evidence_chunk_ids=json.loads(row.evidence_chunk_ids_json),
+        critic_reason=row.critic_reason,
+        status=row.status,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        admit_as_readable=row.admit_as_readable,
+        admit_as_writable=row.admit_as_writable,
+        resolved_at=row.resolved_at,
+    )
+
+
+def expire_db_confirmations(db: Session, *, now: datetime | None = None) -> int:
+    """Expire overdue pending confirmations in SQLite (default-deny)."""
+    ref = _ensure_utc(now or datetime.now(UTC))
+    rows = db.exec(select(ConfirmationRecord).where(ConfirmationRecord.status == "pending")).all()
+    changed = 0
+    for row in rows:
+        if ref >= _ensure_utc(row.expires_at):
+            row.status = "timed_out"
+            row.resolved_at = ref
+            db.add(row)
+            changed += 1
+    if changed:
+        db.commit()
+    return changed
+
+
+def list_confirmation_records(
+    db: Session,
+    *,
+    session_id: str | None = None,
+    status: str | None = None,
+    now: datetime | None = None,
+) -> list[ConfirmationSummary]:
+    """List confirmation requests from SQLite after expiring overdue ones."""
+    expire_db_confirmations(db, now=now)
+    stmt = select(ConfirmationRecord)
+    if session_id is not None:
+        stmt = stmt.where(ConfirmationRecord.session_id == session_id)
+    if status is not None:
+        stmt = stmt.where(ConfirmationRecord.status == status)
+    rows = db.exec(stmt.order_by(col(ConfirmationRecord.created_at).desc())).all()
+    return [_to_confirmation_summary(r) for r in rows]
+
+
+def resolve_confirmation_record(
+    db: Session,
+    confirmation_id: str,
+    *,
+    approved: bool,
+    now: datetime | None = None,
+) -> ConfirmationSummary | None:
+    """Approve or deny a pending confirmation in SQLite and update GateSession origins."""
+    ref = _ensure_utc(now or datetime.now(UTC))
+    expire_db_confirmations(db, now=ref)
+    row = db.get(ConfirmationRecord, confirmation_id)
+    if row is None:
+        return None
+    if row.status != "pending":
+        return _to_confirmation_summary(row)
+
+    row.status = "approved" if approved else "denied"
+    row.resolved_at = ref
+    db.add(row)
+
+    if approved:
+        gs = load_gate_session(db, row.session_id)
+        if gs is not None:
+            gs.approved_actions.add(row.confirmation_id)
+            gs.approved_actions.add(approval_signature(row.effective_type, row.target_origin))
+            if row.admit_as_readable and row.target_origin:
+                gs.admit_readable_origin(row.target_origin)
+            if row.admit_as_writable and row.target_origin:
+                gs.admit_writable_origin(row.target_origin)
+            save_gate_session(db, gs)
+
+    db.commit()
+    db.refresh(row)
+    return _to_confirmation_summary(row)

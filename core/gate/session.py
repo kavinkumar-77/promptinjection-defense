@@ -46,7 +46,12 @@ class PendingConfirmation:
 
     def is_expired(self, now: datetime | None = None) -> bool:
         ref = now or _utc_now()
-        return ref >= self.expires_at
+        exp = self.expires_at
+        if ref.tzinfo is None:
+            ref = ref.replace(tzinfo=UTC)
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=UTC)
+        return ref >= exp
 
 
 class GateSession:
