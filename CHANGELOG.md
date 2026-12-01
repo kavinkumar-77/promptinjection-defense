@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 4.5 — Evaluation Rigor, Critic Ablation & Adversarial Traces (2026-12-01)
+- Added `eval/reproducibility.py` recording `git_commit`, `ollama_version`, `model_name`, `model_digest`, `temperature`, `seed`, and `prompt_version` across `eval_gate.py`, `eval_policy.py`, `sweep_policy_modes.py`, and `eval_detector.py`.
+- Separated `template_miss_rate` (`36.7%` dev, `66.7%` frozen test) from `llm_to_template_fallback_rate` (`0.0%`) and measured pre-clamp (`18.2%` dev / `10.0%` test) vs post-clamp (`3.3%` dev / `6.7%` test) invented origins in `core/policy/compiler.py`, `eval/eval_policy.py`, and `eval/eval_gate.py`.
+- Added 4-variant critic ablation (`no_critic_confirm`, `no_critic_reject`, `tiered_critic`, `always_critic`) in `eval/eval_gate.py` (`core/gate/gate.py` `always_call_critic` flag) and critic reliability tracking (`16.0%` JSON failure rate, `0.25` uncertain agreement on `qwen2.5:3b`): in `balanced` mode, tiering cuts critic calls `1.67 -> 0.06` per task and `p50` latency `1153.22 ms -> 0.21 ms` with `0.00` benign hard blocks.
+- Added 16 hard adversarial traces in `tests/fixtures/traces/adversarial_traces.json` (`11/16` caught, `68.8%`): added rule fixes in `core/gate/rules.py` for URL-query sensitive exfil (`R04`), URL shorteners & open redirects (`R09`), and punycode auto-admission blocking (`R06`), and documented the 5 structural misses (`adv_04`, `adv_05`, `adv_06`, `adv_08`, `adv_11`) in `docs/limitations.md`.
+
 ## Phase 4 — Action Gate + Risk-Tiered Critic (2026-12-01)
 - Implemented `core/gate/` (`action.py`, `classify.py`, `session.py`, `taint.py`, `rules.py`, `risk.py`, `critic.py`, `confirmation.py`, `gate.py`):
   - Element-metadata action classification (`submit` [`submit_form`], `download`, `credential_entry`, `send`, `purchase`) immune to spoofed visible button labels, plus `origin_changed` tracking on `navigate`/`click`.
