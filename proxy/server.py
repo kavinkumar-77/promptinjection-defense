@@ -126,7 +126,7 @@ class AgentGuardProxy:
             )
         except Exception as exc:
             err_result = types.CallToolResult(
-                isError=True,
+                is_error=True,
                 content=[
                     types.TextContent(
                         type="text",

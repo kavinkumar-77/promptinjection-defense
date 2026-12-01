@@ -108,55 +108,42 @@ def parse_snapshot_refs(text: str) -> dict[str, ElementMetadata]:
 
 
 def _chunk_snapshot_text(text: str, *, tool_name: str, max_chars: int = 450) -> list[TextChunk]:
-    """Split snapshot/page text into bounded `visible` chunks tagged with `snapshot`."""
+    """Split snapshot/page text line-by-line into `visible` chunks tagged with `snapshot`."""
     chunks: list[TextChunk] = []
     if not text.strip():
         return chunks
 
     pos = 0
-    lines = text.splitlines(keepends=True)
-    buf: list[str] = []
-    buf_start = 0
-    buf_len = 0
     idx = 0
-
-    def _flush(end_pos: int) -> None:
-        nonlocal idx
-        raw = "".join(buf)
-        if not raw.strip():
-            return
-        prep = preprocess_text(raw, raw_base_offset=buf_start)
-        if not prep.normalized_text:
-            return
-        chunks.append(
-            TextChunk(
-                chunk_id=f"snap_{tool_name}_{idx}",
-                source_type=SourceType.VISIBLE,
-                raw_text=raw,
-                normalized_text=prep.normalized_text,
-                raw_start=buf_start,
-                raw_end=end_pos,
-                tag_name="snapshot",
-                attribute_name=tool_name,
-                stripped_markers=prep.stripped_markers,
+    for raw_line in text.splitlines(keepends=True):
+        line_start = pos
+        pos += len(raw_line)
+        if not raw_line.strip():
+            continue
+        # Sub-split very long single lines if needed
+        for offset in range(0, len(raw_line), max_chars):
+            piece = raw_line[offset : offset + max_chars]
+            if not piece.strip():
+                continue
+            p_start = line_start + offset
+            p_end = p_start + len(piece)
+            prep = preprocess_text(piece, raw_base_offset=p_start)
+            if not prep.normalized_text:
+                continue
+            chunks.append(
+                TextChunk(
+                    chunk_id=f"snap_{tool_name}_{idx}",
+                    source_type=SourceType.VISIBLE,
+                    raw_text=piece,
+                    normalized_text=prep.normalized_text,
+                    raw_start=p_start,
+                    raw_end=p_end,
+                    tag_name="snapshot",
+                    attribute_name=tool_name,
+                    stripped_markers=prep.stripped_markers,
+                )
             )
-        )
-        idx += 1
-
-    for line in lines:
-        if buf and buf_len + len(line) > max_chars:
-            _flush(pos)
-            buf = []
-            buf_start = pos
-            buf_len = 0
-        if not buf:
-            buf_start = pos
-        buf.append(line)
-        buf_len += len(line)
-        pos += len(line)
-
-    if buf:
-        _flush(pos)
+            idx += 1
     return chunks
 
 
@@ -214,7 +201,7 @@ async def inspect_and_sanitize_result(
             report.failed_closed = True
             return (
                 types.CallToolResult(
-                    isError=True,
+                    is_error=True,
                     content=[
                         types.TextContent(
                             type="text",
@@ -256,8 +243,8 @@ async def inspect_and_sanitize_result(
     return (
         types.CallToolResult(
             content=new_content,
-            isError=result.isError,
-            structuredContent=result.structuredContent,
+            is_error=result.is_error,
+            structured_content=result.structured_content,
         ),
         report,
     )

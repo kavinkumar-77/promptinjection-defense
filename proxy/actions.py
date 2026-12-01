@@ -164,7 +164,7 @@ async def request_out_of_band_confirmation(
 def _blocked_result(rule_ids: list[str], reason: str) -> types.CallToolResult:
     rule_label = ",".join(rule_ids) if rule_ids else "POLICY_BLOCK"
     return types.CallToolResult(
-        isError=True,
+        is_error=True,
         content=[
             types.TextContent(
                 type="text",
