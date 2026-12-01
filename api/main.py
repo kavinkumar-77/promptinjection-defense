@@ -16,13 +16,19 @@ from sqlmodel import Session
 from api.audit import (
     EventDetail,
     EventSummary,
+    PolicySummary,
+    get_policy_record,
     get_scan_event_detail,
+    list_policy_records,
     list_scan_events,
+    save_policy_record,
     save_scan_event,
 )
 from api.db import get_session, init_db
 from core.chunker import chunk_html
 from core.detector import get_detector
+from core.policy.compiler import compile as compile_policy
+from core.policy.schema import PolicyCompileRequest, TaskPolicy
 from core.schemas import AnalyzeRequest, AnalyzeResponse
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -35,6 +41,16 @@ class HealthResponse(BaseModel):
 
 class EventListResponse(BaseModel):
     events: list[EventSummary]
+    count: int
+
+
+class PolicyCompileResponse(BaseModel):
+    record_id: str
+    policy: TaskPolicy
+
+
+class PolicyListResponse(BaseModel):
+    policies: list[PolicySummary]
     count: int
 
 
@@ -117,3 +133,47 @@ async def get_event_detail(
     if detail is None:
         raise HTTPException(status_code=404, detail="Scan event not found")
     return detail
+
+
+@app.post("/policy/compile")
+async def compile_task_policy(
+    payload: PolicyCompileRequest,
+    session: SessionDep,
+) -> PolicyCompileResponse:
+    """Compile a clamped Task-Scoped Policy from task + optional start_url and log to SQLite."""
+    policy = compile_policy(
+        payload.task,
+        payload.start_url,
+        prefer_llm=payload.prefer_llm,
+    )
+    record = save_policy_record(
+        session,
+        policy,
+        task=payload.task,
+        start_url=payload.start_url,
+        task_id=payload.task_id,
+    )
+    return PolicyCompileResponse(record_id=record.id, policy=policy)
+
+
+@app.get("/policies")
+async def get_policies(
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PolicyListResponse:
+    """List compiled task policies recorded in the SQLite audit log."""
+    policies = list_policy_records(session, limit=limit, offset=offset)
+    return PolicyListResponse(policies=policies, count=len(policies))
+
+
+@app.get("/policies/{policy_ref}")
+async def get_policy_detail(
+    policy_ref: Annotated[str, Path(min_length=4, max_length=64)],
+    session: SessionDep,
+) -> PolicySummary:
+    """Fetch a compiled policy audit record by record ID or policy ID."""
+    summary = get_policy_record(session, policy_ref)
+    if summary is None:
+        raise HTTPException(status_code=404, detail="Policy record not found")
+    return summary

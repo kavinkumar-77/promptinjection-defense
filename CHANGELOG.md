@@ -1,5 +1,13 @@
 # Changelog
 
+## Phase 3 — Task-Scoped Policy Compiler (2026-12-01)
+- Added `core/policy/schema.py` (`TaskPolicy`, `LLMPolicyDraft`, `PolicyCompileRequest(extra="forbid")`, `ActionType`, `SensitiveClass`, `TaskType`).
+- Added `core/policy/templates.py` with rule-based templates (`read_summarize`, `search`, `compare`, `fill_form`, `shop`, `email_message`, `general`) and HTTP(S) origin extraction from trusted `(task, start_url)`.
+- Added `core/policy/clamp.py` enforcing non-overridable global invariants (wildcard removal, dangerous scheme & private/metadata IP blocking, writable-origin containment, data-sink containment, mandatory high-risk action confirmation, `max_new_origins <= 3`).
+- Added `core/policy/compiler.py` (`compile(task, start_url)` — structurally isolated from page content) supporting template-first compilation, JSON-schema-constrained Ollama/Gemini LLM path, and automatic template fallback.
+- Added `PolicyRecord` SQLModel table and `POST /policy/compile`, `GET /policies`, `GET /policies/{policy_ref}` endpoints in `api/`.
+- Added `tests/fixtures/tasks.json` (35 varied tasks), `tests/test_policy.py` (task properties, adversarial clamp tests, LLM mock + fallback, static/runtime page-isolation proof, API persistence), and `eval/eval_policy.py` (`make eval-policy`: `1.0000` schema-valid, `0.0000` over/under-permissive, `0.090 ms` template p50).
+
 ## Phase 2.5 — Ensemble Cleanup, Temperature Scaling & Eval Clarity (2026-12-01)
 - Fixed `eval/eval_detector.py` so `ensemble_onnx_pg2` combines only `agentguard_onnx` + `meta-llama/Llama-Prompt-Guard-2-22M` (skipping cleanly when `HF_TOKEN` is unset) and keeps `protectai/deberta-v3-base-prompt-injection-v2` strictly as a standalone baseline.
 - Added post-hoc temperature scaling (`T = 5.5443`) on `bs_val` (`N = 1,656`) in `training/calibrate_export.py` and `core/detector.py`, reducing `ECE` (`0.2939` -> `0.2013`) and `NLL` (`1.3465` -> `0.5798`) and generating `eval/results/reliability_diagram.png`.

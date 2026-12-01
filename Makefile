@@ -1,4 +1,4 @@
-.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector commit sync-github
+.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -15,6 +15,7 @@ help:
 	@echo "  make train-detector   Fine-tune chunk-level encoder on GPU/CPU"
 	@echo "  make calibrate-export Export ONNX detector and calibrate FPR thresholds"
 	@echo "  make eval-detector    Benchmark our ONNX detector vs baselines on test split"
+	@echo "  make eval-policy      Evaluate Task-Scoped Policy Compiler on 35-task suite"
 	@echo "  make commit           Run tests + lint, then commit & push (MSG='...')"
 	@echo "  make sync-github      Push all commits to GitHub remote 'origin'"
 
@@ -43,6 +44,9 @@ calibrate-export:
 
 eval-detector:
 	$(PYTHON) -m eval.eval_detector --splits-dir data/splits --model-dir models/detector --output-dir eval/results
+
+eval-policy:
+	$(PYTHON) -m eval.eval_policy --fixtures tests/fixtures/tasks.json --output eval/results/policy_eval.json
 
 commit:
 	bash scripts/git-auto-commit.sh "$(MSG)"

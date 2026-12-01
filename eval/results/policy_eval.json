@@ -1,0 +1,24 @@
+{
+  "fixtures": "tests/fixtures/tasks.json",
+  "n_tasks": 35,
+  "template_path": {
+    "n_tasks": 35,
+    "schema_valid_rate": 1.0,
+    "over_permissive_rate": 0.0,
+    "under_permissive_rate": 0.0,
+    "llm_compiled_count": 0,
+    "p50_ms": 0.091,
+    "p95_ms": 0.113,
+    "status": "OK"
+  },
+  "llm_path": {
+    "n_tasks": 35,
+    "schema_valid_rate": null,
+    "over_permissive_rate": null,
+    "under_permissive_rate": null,
+    "llm_compiled_count": 0,
+    "p50_ms": null,
+    "p95_ms": null,
+    "status": "SKIPPED (no running Ollama or GEMINI_API_KEY configured)"
+  }
+}

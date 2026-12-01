@@ -52,6 +52,23 @@ class ChunkRecord(SQLModel, table=True):
     detector_source: str = "rule_baseline"
 
 
+class PolicyRecord(SQLModel, table=True):
+    """Audit record for a Task-Scoped Policy compiled from a trusted user task."""
+
+    id: str = Field(primary_key=True)
+    created_at: datetime = Field(default_factory=_utc_now, index=True)
+    policy_id: str = Field(index=True)
+    task_id: str | None = Field(default=None, index=True)
+    task_hash: str = Field(index=True)
+    task_text: str
+    start_url: str | None = None
+    task_type: str
+    source: str
+    compile_latency_ms: float = 0.0
+    clamped_rules_json: str = "[]"
+    policy_json: str
+
+
 _ENGINE: Engine | None = None
 _ENGINE_URL: str | None = None
 

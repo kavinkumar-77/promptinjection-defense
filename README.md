@@ -7,7 +7,8 @@ AgentGuard v2 is an open, free defense layer for AI browser agents featuring:
 
 ## Status
 - **Phase 1 (Complete):** Preprocessor, DOM/URL chunker (`11` source types with exact character offsets), rule-based detector baseline with content-hash LRU cache, FastAPI `/analyze` + `/events` endpoints, SQLite (`SQLModel`) audit log, and automated tests.
-- **Phase 2 (Complete):** Public dataset preparation (`perplexity-ai/browsesafe-bench`, `xTRam1/safe-guard-prompt-injection`, `deepset/prompt-injections`) with distractor/visible-disguise/paraphrase/multilingual augmentations, fine-tuned `distilbert-base-multilingual-cased` chunk detector, ONNX FP32 + INT8 export, FPR threshold calibration on `bs_val`, and `make eval-detector` benchmark on `bs_test` (`3,680` pages).
+- **Phase 2 (Complete):** Public dataset preparation (`perplexity-ai/browsesafe-bench`, `xTRam1/safe-guard-prompt-injection`, `deepset/prompt-injections`) with distractor/visible-disguise/paraphrase/multilingual augmentations, fine-tuned `distilbert-base-multilingual-cased` chunk detector, ONNX FP32 + INT8 export, temperature scaling + FPR threshold calibration on `bs_val`, and `make eval-detector` benchmark on `bs_test` (`3,680` pages).
+- **Phase 3 (Complete):** Task-Scoped Policy Compiler (`core/policy/`) compiled strictly from trusted `(task, start_url)` via templates + JSON-schema Ollama/Gemini path with fallback, global hard clamping (`clamp.py`), `POST /policy/compile` + SQLite `PolicyRecord` persistence, 35-task property suite, and `make eval-policy`.
 
 ## Quickstart
 ```bash
@@ -27,6 +28,9 @@ make eval-detector
 export HF_TOKEN=hf_...
 make eval-detector
 
+# Phase 3: Task-Scoped Policy Compiler evaluation (optional Ollama or GEMINI_API_KEY for LLM path)
+make eval-policy
+
 # Start the FastAPI audit & analysis service
 make api
 ```
@@ -45,8 +49,8 @@ make api
    ```
 
 ## Repository Structure
-- `core/` — Preprocessor, DOM chunker, rule/ONNX/HF/ensemble detectors, schemas
-- `api/` — FastAPI app, SQLModel database, audit log queries
+- `core/` — Preprocessor, DOM chunker, rule/ONNX/HF/ensemble detectors, schemas, and `core/policy/` (Task-Scoped Policy Compiler)
+- `api/` — FastAPI app, SQLModel database (`ScanEvent`, `ChunkRecord`, `PolicyRecord`), audit log queries
 - `training/` — Public dataset prep, robustness augmentations, encoder fine-tuning, ONNX export & FPR calibration
 - `eval/` — Reproducible `eval_detector.py` benchmark runner and real `eval/results/` outputs
 - `tests/` — Pytest unit and API integration tests

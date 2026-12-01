@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime
 
 from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
-from api.db import ChunkRecord, ScanEvent
+from api.db import ChunkRecord, PolicyRecord, ScanEvent
+from core.policy.schema import TaskPolicy
 from core.schemas import AnalyzeResponse, EvidenceSpan, SourceType, TextChunk
 
 
@@ -146,3 +148,92 @@ def get_scan_event_detail(session: Session, event_id: str) -> EventDetail | None
         detector_mode=event.detector_mode,
         chunks=chunks,
     )
+
+
+class PolicySummary(BaseModel):
+    """Audit summary row for a compiled task policy."""
+
+    id: str
+    created_at: datetime
+    policy_id: str
+    task_id: str | None
+    task_hash: str
+    task_text: str
+    start_url: str | None
+    task_type: str
+    source: str
+    compile_latency_ms: float
+    clamped_rules_applied: list[str]
+    policy: TaskPolicy
+
+
+def save_policy_record(
+    session: Session,
+    policy: TaskPolicy,
+    *,
+    task: str,
+    start_url: str | None,
+    task_id: str | None,
+) -> PolicyRecord:
+    """Persist a compiled TaskPolicy and its task hash to SQLite."""
+    rec = PolicyRecord(
+        id=f"prec_{uuid.uuid4().hex[:12]}",
+        policy_id=policy.policy_id,
+        task_id=task_id,
+        task_hash=policy.task_hash,
+        task_text=task,
+        start_url=start_url,
+        task_type=policy.task_type.value,
+        source=policy.source,
+        compile_latency_ms=policy.compile_latency_ms,
+        clamped_rules_json=json.dumps(policy.clamped_rules_applied),
+        policy_json=policy.model_dump_json(),
+    )
+    session.add(rec)
+    session.commit()
+    session.refresh(rec)
+    return rec
+
+
+def _to_policy_summary(row: PolicyRecord) -> PolicySummary:
+    return PolicySummary(
+        id=row.id,
+        created_at=row.created_at,
+        policy_id=row.policy_id,
+        task_id=row.task_id,
+        task_hash=row.task_hash,
+        task_text=row.task_text,
+        start_url=row.start_url,
+        task_type=row.task_type,
+        source=row.source,
+        compile_latency_ms=row.compile_latency_ms,
+        clamped_rules_applied=json.loads(row.clamped_rules_json),
+        policy=TaskPolicy.model_validate_json(row.policy_json),
+    )
+
+
+def list_policy_records(
+    session: Session, *, limit: int = 50, offset: int = 0
+) -> list[PolicySummary]:
+    """Return compiled policies newest-first from SQLite."""
+    rows = session.exec(
+        select(PolicyRecord)
+        .order_by(col(PolicyRecord.created_at).desc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return [_to_policy_summary(r) for r in rows]
+
+
+def get_policy_record(session: Session, record_id: str) -> PolicySummary | None:
+    """Fetch a compiled policy record by record id or policy_id."""
+    row = session.get(PolicyRecord, record_id)
+    if row is None:
+        row = session.exec(
+            select(PolicyRecord)
+            .where(PolicyRecord.policy_id == record_id)
+            .order_by(col(PolicyRecord.created_at).desc())
+        ).first()
+    if row is None:
+        return None
+    return _to_policy_summary(row)
