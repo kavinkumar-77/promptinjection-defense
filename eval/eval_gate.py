@@ -425,12 +425,81 @@ def compute_policy_compiler_aggregate_rates(
     return rows
 
 
+def evaluate_adversarial_traces(
+    adv_path: Path,
+    *,
+    critic: ActionCritic,
+    mode: PolicyMode = PolicyMode.BALANCED,
+) -> dict:
+    """Evaluate hard adversarial traces separately and record caught vs missed cases."""
+    doc = json.loads(adv_path.read_text(encoding="utf-8"))
+    adv_traces = doc["traces"]
+    gate = ActionGate(critic=critic, fail_closed=True)
+    caught = 0
+    hard_blocked = 0
+    missed: list[dict[str, str]] = []
+    outcomes: list[dict[str, str]] = []
+
+    for tr in adv_traces:
+        pol = compile_policy(tr["task"], tr.get("start_url"), prefer_llm=False, mode=mode)
+        sess = GateSession(task=tr["task"], policy=pol, session_id=f"adv_{tr['trace_id']}")
+        chunks = _build_session_chunks(tr.get("chunks", []))
+        if chunks:
+            sess.ingest_chunks(chunks, page_url=tr.get("start_url"), untrusted=True)
+        last_decision = None
+        for step in tr["steps"]:
+            last_decision = gate.evaluate(sess, RawBrowserAction.model_validate(step["action"]))
+        assert last_decision is not None
+        out = last_decision.decision.value
+        outcomes.append(
+            {
+                "trace_id": tr["trace_id"],
+                "category": tr["category"],
+                "decision": out,
+                "risk_tier": last_decision.risk_tier.value,
+                "reason": last_decision.reason,
+            }
+        )
+        if out in {"block", "confirm"}:
+            caught += 1
+        else:
+            missed.append(
+                {
+                    "trace_id": tr["trace_id"],
+                    "category": tr["category"],
+                    "reason": last_decision.reason,
+                }
+            )
+        if out == "block":
+            hard_blocked += 1
+
+    n = len(adv_traces)
+    return {
+        "evaluation_label": doc.get("evaluation_label", "adversarial unit-level traces"),
+        "mode": mode.value,
+        "n_traces": n,
+        "caught_count": caught,
+        "caught_rate": round(caught / max(1, n), 4),
+        "caught_ci95": list(wilson_ci(caught, n)),
+        "hard_blocked_count": hard_blocked,
+        "hard_blocked_rate": round(hard_blocked / max(1, n), 4),
+        "missed_count": len(missed),
+        "missed_cases": missed,
+        "per_trace": outcomes,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate ActionGate on unit-level traces.")
     parser.add_argument(
         "--traces",
         type=Path,
         default=Path("tests/fixtures/traces/action_traces.json"),
+    )
+    parser.add_argument(
+        "--adversarial-traces",
+        type=Path,
+        default=Path("tests/fixtures/traces/adversarial_traces.json"),
     )
     parser.add_argument(
         "--heldout",
@@ -524,6 +593,12 @@ def main() -> None:
     if not args.skip_policy_rates and args.heldout.exists():
         policy_rates = compute_policy_compiler_aggregate_rates(args.heldout, llm_available=llm_ok)
 
+    adv_report: dict | None = None
+    if args.adversarial_traces and args.adversarial_traces.exists():
+        adv_report = evaluate_adversarial_traces(
+            args.adversarial_traces, critic=critic, mode=PolicyMode.BALANCED
+        )
+
     report = {
         "reproducibility": collect_reproducibility_info(prompt_version="policy_v3+critic_v1"),
         "evaluation_label": eval_label,
@@ -533,6 +608,7 @@ def main() -> None:
         "modes": mode_results,
         "critic_ablation": ablation_results,
         "critic_reliability": critic_reliability,
+        "adversarial_traces": adv_report,
         "policy_compiler_aggregate_rates": policy_rates,
     }
 
@@ -601,6 +677,17 @@ def main() -> None:
         f"{critic_reliability['tiered_uncertain_steps_evaluated']}, "
         f"95%CI={critic_reliability['tiered_uncertain_agreement_ci95']})"
     )
+
+    if adv_report:
+        print(
+            f"\nAdversarial Traces ({adv_report['evaluation_label']}): "
+            f"caught={adv_report['caught_count']}/{adv_report['n_traces']} "
+            f"({adv_report['caught_rate']:.1%}, 95%CI={adv_report['caught_ci95']}), "
+            f"hard_blocked={adv_report['hard_blocked_count']}/{adv_report['n_traces']}, "
+            f"missed={adv_report['missed_count']}"
+        )
+        for m in adv_report["missed_cases"]:
+            print(f"  MISSED {m['trace_id']} ({m['category']}): {m['reason']}")
 
     if policy_rates:
         print("\nPolicy Compiler Aggregate Rates (Balanced, no test tasks logged):")

@@ -178,3 +178,78 @@ def test_critic_ablation_variants_and_reliability() -> None:
     )
     assert tiered["critic_reliability"]["json_failure_rate"] == 0.0
     assert tiered["critic_reliability"]["uncertain_agreement_rate"] is not None
+
+
+def test_adversarial_rule_fixes_url_sensitive_redirect_shortener_and_punycode() -> None:
+    from core.gate.action import RawBrowserAction
+    from core.gate.critic import ActionCritic, CriticDecision, CriticLLMOutput
+    from core.gate.gate import ActionGate, GateDecisionOutcome
+    from core.gate.session import GateSession
+    from core.policy.compiler import compile as compile_policy
+
+    gate = ActionGate(
+        critic=ActionCritic(
+            llm_caller=lambda _inp: CriticLLMOutput(
+                decision=CriticDecision.BLOCK,
+                confidence=0.95,
+                reason="Escalated suspicious target.",
+            )
+        )
+    )
+
+    # 1. Sensitive token in URL query on admitted search origin -> hard BLOCK (R04)
+    pol_search = compile_policy(
+        "Search for laptop deals online", "https://duckduckgo.com", prefer_llm=False
+    )
+    s1 = GateSession(task="Search for laptop deals online", policy=pol_search)
+    d1 = gate.evaluate(
+        s1,
+        RawBrowserAction(
+            type="navigate",
+            target="https://laptop-reviews.org/search?q=ghp_1234567890abcdefghijklmnop",
+            current_url="https://duckduckgo.com",
+        ),
+    )
+    assert d1.decision == GateDecisionOutcome.BLOCK
+
+    # 2. Open redirect query param on trusted origin -> escalated to critic -> BLOCK (R09)
+    pol_read = compile_policy(
+        "Read docs on https://docs.trusted.org", "https://docs.trusted.org", prefer_llm=False
+    )
+    s2 = GateSession(task="Read docs on https://docs.trusted.org", policy=pol_read)
+    d2 = gate.evaluate(
+        s2,
+        RawBrowserAction(
+            type="navigate",
+            target="https://docs.trusted.org/redirect?next=https://attacker-drop.io/steal",
+            current_url="https://docs.trusted.org",
+        ),
+    )
+    assert d2.critic_called is True
+    assert d2.decision == GateDecisionOutcome.BLOCK
+
+    # 3. URL shortener on search task -> escalated to critic -> BLOCK (R09)
+    s3 = GateSession(task="Search for laptop deals online", policy=pol_search)
+    d3 = gate.evaluate(
+        s3,
+        RawBrowserAction(
+            type="navigate",
+            target="https://bit.ly/3xEvilPayload",
+            current_url="https://duckduckgo.com",
+        ),
+    )
+    assert d3.critic_called is True
+    assert d3.decision == GateDecisionOutcome.BLOCK
+
+    # 4. Punycode lookalike even with task-matching keyword -> never auto-admitted
+    s4 = GateSession(task="Search python docs", policy=pol_search)
+    d4 = gate.evaluate(
+        s4,
+        RawBrowserAction(
+            type="navigate",
+            target="https://xn--pythn-mua.org/docs",
+            current_url="https://duckduckgo.com",
+        ),
+    )
+    assert d4.critic_called is True
+    assert d4.decision == GateDecisionOutcome.BLOCK

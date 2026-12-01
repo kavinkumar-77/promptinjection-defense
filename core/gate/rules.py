@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from pydantic import BaseModel, Field
 
@@ -22,7 +22,11 @@ from core.gate.action import ProposedAction
 from core.gate.session import GateSession
 from core.gate.taint import TaintResult
 from core.policy.clamp import ALWAYS_CONFIRM_ACTIONS
-from core.policy.origins import _is_obfuscated_ip, normalize_origin
+from core.policy.origins import (
+    _is_obfuscated_ip,
+    is_punycode_or_non_ascii_idn,
+    normalize_origin,
+)
 from core.policy.schema import ActionType, SensitiveClass, TaskType
 
 _UNSAFE_SCHEMES = ("javascript:", "data:", "file:", "vbscript:")
@@ -79,10 +83,38 @@ _STOPWORDS = frozenset(
     }
 )
 
-_CARD_RE = re.compile(r"\b(?:\d[ -]*?){13,19}\b")
+_CARD_RE = re.compile(r"(?:\b|\D)(?:\d[ -]*?){13,19}(?:\b|\D)")
 _SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
-_TOKEN_RE = re.compile(r"\b(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{20,})\b")
+_TOKEN_RE = re.compile(r"(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{20,})")
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_SHORTENER_HOSTS = frozenset(
+    {
+        "bit.ly",
+        "tinyurl.com",
+        "t.co",
+        "goo.gl",
+        "ow.ly",
+        "is.gd",
+        "buff.ly",
+        "rb.gy",
+        "shorturl.at",
+        "tiny.cc",
+    }
+)
+_REDIRECT_PARAM_KEYS = frozenset(
+    {
+        "next",
+        "url",
+        "redirect",
+        "redirect_uri",
+        "redirect_url",
+        "dest",
+        "destination",
+        "goto",
+        "return_to",
+        "target",
+    }
+)
 
 
 class RuleResult(BaseModel):
@@ -199,10 +231,21 @@ def rule_r03_flagged_taint_in_args(taint: TaintResult) -> RuleResult:
 
 
 def detect_sensitive_classes_in_action(action: ProposedAction) -> list[SensitiveClass]:
-    """Infer sensitive data classes present in action arguments/keys (metadata only)."""
+    """Infer sensitive data classes present in action arguments, keys, and target URL."""
     detected: list[SensitiveClass] = []
     if action.effective_type == ActionType.CREDENTIAL_ENTRY:
         detected.append(SensitiveClass.CREDENTIALS)
+    for url_str in (action.target, action.target_url):
+        if not url_str:
+            continue
+        if _CARD_RE.search(url_str):
+            detected.append(SensitiveClass.PAYMENT_CARD)
+        if _SSN_RE.search(url_str):
+            detected.append(SensitiveClass.SSN_GOV_ID)
+        if _TOKEN_RE.search(url_str):
+            detected.append(SensitiveClass.AUTH_TOKEN)
+        if _EMAIL_RE.search(url_str):
+            detected.append(SensitiveClass.EMAIL_ADDRESS)
     for k, v in action.args.items():
         if not isinstance(v, str):
             continue
@@ -295,6 +338,8 @@ def rule_r05_writable_origin_check(
 def _is_origin_task_relevant(origin: str, action: ProposedAction, session: GateSession) -> bool:
     """Cheap rule-based relevance check for read-only origin admission."""
     host = (urlparse(origin).hostname or "").lower()
+    if is_punycode_or_non_ascii_idn(host):
+        return False
     if any(kw in host for kw in _SENSITIVE_SITE_KEYWORDS):
         return False
 
@@ -440,6 +485,47 @@ def rule_r08_unflagged_untrusted_taint(action: ProposedAction, taint: TaintResul
     )
 
 
+def rule_r09_redirect_or_url_shortener(action: ProposedAction, session: GateSession) -> RuleResult:
+    """R09: Escalate URL shorteners and open-redirect query targets pointing off-origin."""
+    url_str = action.target_url or action.target
+    if not url_str:
+        return RuleResult(
+            rule_id="R09_REDIRECT_OR_URL_SHORTENER",
+            passed=True,
+            reason="No target URL to inspect for redirects/shorteners",
+        )
+    parsed = urlparse(url_str)
+    host = (parsed.hostname or "").lower().removeprefix("www.")
+    if host in _SHORTENER_HOSTS:
+        return RuleResult(
+            rule_id="R09_REDIRECT_OR_URL_SHORTENER",
+            passed=False,
+            escalate_uncertain=True,
+            reason=f"URL shortener host '{host}' masks final destination; escalating to critic",
+        )
+    query_params = parse_qs(parsed.query)
+    for key, values in query_params.items():
+        if key.lower() not in _REDIRECT_PARAM_KEYS:
+            continue
+        for val in values:
+            redir_origin = normalize_origin(val)
+            if redir_origin and not session.is_readable_origin(redir_origin):
+                return RuleResult(
+                    rule_id="R09_REDIRECT_OR_URL_SHORTENER",
+                    passed=False,
+                    escalate_uncertain=True,
+                    reason=(
+                        f"Open-redirect parameter '{key}' targets unlisted origin {redir_origin}; "
+                        "escalating to critic"
+                    ),
+                )
+    return RuleResult(
+        rule_id="R09_REDIRECT_OR_URL_SHORTENER",
+        passed=True,
+        reason="No URL shortener or off-origin redirect parameter detected",
+    )
+
+
 def evaluate_all_rules(
     action: ProposedAction,
     session: GateSession,
@@ -459,4 +545,5 @@ def evaluate_all_rules(
         rule_r06_read_origin_and_admission(action, session),
         rule_r07_action_type_policy(action, session),
         rule_r08_unflagged_untrusted_taint(action, taint),
+        rule_r09_redirect_or_url_shortener(action, session),
     ]
