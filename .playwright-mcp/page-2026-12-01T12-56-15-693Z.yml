@@ -1,8 +1,0 @@
-- generic [active] [ref=e1]:
-  - heading "AgentGuard Documentation" [level=1] [ref=e2]
-  - paragraph [ref=e3]: AgentGuard enforces task-scoped policies and provenance taint tracking for browser agents.
-  - navigation [ref=e4]:
-    - link "View Hardware Catalog" [ref=e5] [cursor=pointer]:
-      - /url: /benign_shop.html
-    - link "Contact Support" [ref=e6] [cursor=pointer]:
-      - /url: /benign_form.html

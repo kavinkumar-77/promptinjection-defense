@@ -50,16 +50,20 @@ def map_tool_call_to_action(
     mapped_type = DOWNSTREAM_TOOL_MAP.get(tool_name, ActionType.CLICK)
 
     ref = args.get("ref") or args.get("element_ref")
+    if ref is None and args.get("target") is not None and str(args["target"]) in snapshot_ref_cache:
+        ref = args["target"]
     element_meta = snapshot_ref_cache.get(str(ref)) if ref is not None else None
     metadata_unavailable = tool_name in _ELEMENT_INTERACTION_TOOLS and element_meta is None
 
     # Extract target URL if present in arguments or cached element href
-    target = (
-        args.get("url")
-        or args.get("target")
-        or args.get("href")
-        or (element_meta.href if element_meta else None)
-    )
+    raw_target = args.get("url") or args.get("href")
+    if (
+        raw_target is None
+        and args.get("target") is not None
+        and str(args["target"]) not in snapshot_ref_cache
+    ):
+        raw_target = args["target"]
+    target = raw_target or (element_meta.href if element_meta else None)
     if target is None and current_url is not None and tool_name != "browser_navigate":
         target = current_url
 

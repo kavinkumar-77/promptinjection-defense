@@ -1,5 +1,12 @@
 # Changelog
 
+## Phase 5 — Real MCP Proxy Integration (2026-12-01)
+- Added `proxy/` (`cli.py`, `config.py`, `tool_map.py`, `results.py`, `actions.py`, `server.py`) and `agentguard-proxy` / `python -m proxy` entrypoint using `mcp>=1.0.0` (`mcp 2.3.0`) over stdio.
+- Enforced out-of-band task/policy setup (`--task`, `--start-url`, `--mode`) and out-of-band confirmations (`tty` / `db_poll` / `auto_deny`, default-deny on timeout) with zero model-callable policy or approval tools.
+- Implemented dynamic `tools/list` passthrough with unmapped-tool detection, HIGH-RISK bypass gating (`browser_evaluate`, `browser_run_code`, `browser_file_upload`, unmapped tools), inbound snapshot/text chunking + detector redaction (`[AGENTGUARD_REDACTED chunk_id=...]`) + spotlight delimiters (`<<<AGENTGUARD_UNTRUSTED_DATA>>>`), fail-closed error handling, and `[ref=...]` `ElementMetadata` caching (supporting both `ref` and `@playwright/mcp@latest` `target` ref arguments).
+- Added mock MCP server tests (`tests/fixtures/mock_mcp_server.py`, `tests/test_proxy_mock.py`) and real headless `@playwright/mcp` integration tests (`tests/test_proxy_playwright.py`) against local benign & BrowseSafe-Bench injection HTML pages (`112 passed`).
+- Added `docs/usage.md`, expanded `docs/limitations.md` with proxy visibility/enforcement limits, and ran 3 real multi-step benign tasks through `@playwright/mcp` (`eval/eval_proxy_overhead.py` -> `eval/results/proxy_e2e_audit.jsonl`, `eval/results/proxy_overhead.json`): `guard_fast_path` `p50=0.631 ms` (`p95=1.742 ms`), `detector_result_scan` `p50=0.503 ms`, `downstream_playwright` `p50=27.948 ms`.
+
 ## Phase 4.5 — Evaluation Rigor, Critic Ablation & Adversarial Traces (2026-12-01)
 - Added `eval/reproducibility.py` recording `git_commit`, `ollama_version`, `model_name`, `model_digest`, `temperature`, `seed`, and `prompt_version` across `eval_gate.py`, `eval_policy.py`, `sweep_policy_modes.py`, and `eval_detector.py`.
 - Separated `template_miss_rate` (`36.7%` dev, `66.7%` frozen test) from `llm_to_template_fallback_rate` (`0.0%`) and measured pre-clamp (`18.2%` dev / `10.0%` test) vs post-clamp (`3.3%` dev / `6.7%` test) invented origins in `core/policy/compiler.py`, `eval/eval_policy.py`, and `eval/eval_gate.py`.

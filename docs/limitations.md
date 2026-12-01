@@ -21,3 +21,13 @@ Evaluated separately from the 36 unit-level traces (`caught = 11/16`, `68.8%`, `
 ## 3. Policy Compiler Template Misses & Pre-Clamp Origin Invention
 - Separating `template_miss_rate` from `llm_to_template_fallback_rate` (`eval/results/gate_eval.json`) shows templates miss `36.7%` (`11/30`) on `heldout_dev` and `66.7%` (`20/30`) on frozen `heldout_test`.
 - Pre-clamp LLM drafts (`qwen2.5:3b`) invented unlisted origins in `18.2%` (`2/11`) of `heldout_dev` fallback calls and `10.0%` (`2/20`) of `heldout_test` fallback calls; clamping reduced these to `3.3%` and `6.7%` (remaining items were public `readable_origins` not restricted to task text).
+
+## 4. MCP Proxy Visibility & Enforcement Boundaries (`proxy/`)
+1. **Visual-Only / Screenshot Content:**
+   - The proxy inspects text/accessibility-snapshot tool outputs (`browser_snapshot`, `browser_console_messages`, `browser_network_requests`, etc.). Prompt injections or sensitive text rendered exclusively inside images, `<canvas>`, or `browser_take_screenshot` PNGs are not OCR'd and cannot be redacted by the text chunk detector.
+2. **Opaque Arbitrary-Code & Unmapped Tools (`browser_evaluate`, `browser_run_code`, unmapped tools):**
+   - Arbitrary JavaScript passed to `browser_evaluate` / `browser_run_code` cannot be statically verified against origins/sinks. The proxy enforces HIGH-RISK gating (denied in `strict` mode, requiring out-of-band confirmation in `balanced`/`permissive`), rather than fine-grained JS AST sandboxing.
+3. **In-Page Client-Side Redirects & Passive Resource Loads:**
+   - The proxy gates MCP tool calls (`browser_navigate`, `browser_click`, etc.) and inspects URL redirect parameters (`R09`). Sub-resource requests (e.g., `<img src>`, `fetch()` inside page scripts, or HTTP `302` server redirects triggered after an allowed navigation) occur inside the browser process without issuing a separate MCP tool call.
+4. **Element Metadata Coverage:**
+   - Element metadata (`ElementMetadata`) is resolved from cached `browser_snapshot` `[ref=...]` lines. If an agent calls `browser_click` with an uncached/stale `ref` or an element whose DOM `formaction`/JS handler is not reflected in the accessibility tree, the proxy falls back conservatively to out-of-band confirmation (`MISSING_ELEMENT_METADATA`).
