@@ -1,4 +1,4 @@
-.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy commit sync-github
+.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -15,7 +15,8 @@ help:
 	@echo "  make train-detector   Fine-tune chunk-level encoder on GPU/CPU"
 	@echo "  make calibrate-export Export ONNX detector and calibrate FPR thresholds"
 	@echo "  make eval-detector    Benchmark our ONNX detector vs baselines on test split"
-	@echo "  make eval-policy      Evaluate Task-Scoped Policy Compiler on 35-task suite"
+	@echo "  make eval-policy      Evaluate Task-Scoped Policy Compiler on held-out dev/test + self-consistency"
+	@echo "  make sweep-policy     Sweep strict/balanced/permissive modes across held-out tasks"
 	@echo "  make commit           Run tests + lint, then commit & push (MSG='...')"
 	@echo "  make sync-github      Push all commits to GitHub remote 'origin'"
 
@@ -46,7 +47,10 @@ eval-detector:
 	$(PYTHON) -m eval.eval_detector --splits-dir data/splits --model-dir models/detector --output-dir eval/results
 
 eval-policy:
-	$(PYTHON) -m eval.eval_policy --fixtures tests/fixtures/tasks.json --output eval/results/policy_eval.json
+	$(PYTHON) -m eval.eval_policy --heldout tests/fixtures/tasks_heldout.json --self-fixtures tests/fixtures/tasks.json --output eval/results/policy_eval.json
+
+sweep-policy:
+	$(PYTHON) -m eval.sweep_policy_modes --heldout tests/fixtures/tasks_heldout.json --output eval/results/policy_mode_sweep.json
 
 commit:
 	bash scripts/git-auto-commit.sh "$(MSG)"

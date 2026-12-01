@@ -8,7 +8,7 @@ AgentGuard v2 is an open, free defense layer for AI browser agents featuring:
 ## Status
 - **Phase 1 (Complete):** Preprocessor, DOM/URL chunker (`11` source types with exact character offsets), rule-based detector baseline with content-hash LRU cache, FastAPI `/analyze` + `/events` endpoints, SQLite (`SQLModel`) audit log, and automated tests.
 - **Phase 2 (Complete):** Public dataset preparation (`perplexity-ai/browsesafe-bench`, `xTRam1/safe-guard-prompt-injection`, `deepset/prompt-injections`) with distractor/visible-disguise/paraphrase/multilingual augmentations, fine-tuned `distilbert-base-multilingual-cased` chunk detector, ONNX FP32 + INT8 export, temperature scaling + FPR threshold calibration on `bs_val`, and `make eval-detector` benchmark on `bs_test` (`3,680` pages).
-- **Phase 3 (Complete):** Task-Scoped Policy Compiler (`core/policy/`) compiled strictly from trusted `(task, start_url)` via templates + JSON-schema Ollama/Gemini path with fallback, global hard clamping (`clamp.py`), `POST /policy/compile` + SQLite `PolicyRecord` persistence, 35-task property suite, and `make eval-policy`.
+- **Phase 3 & 3.5 (Complete):** Task-Scoped Policy Compiler (`core/policy/`) compiled strictly from trusted `(task, start_url)` via templates + JSON-schema Ollama/Gemini path with fallback, hardened exact-origin parser (`origins.py`), configurable `strict`/`balanced`/`permissive` policy modes (`clamp.py`), `POST /policy/compile` + SQLite `PolicyRecord` persistence, 35-task **template self-consistency** suite (`not a utility result`), independent 60-task held-out dev/test evaluation (`make eval-policy`), and mode sweep (`make sweep-policy`).
 
 ## Quickstart
 ```bash
@@ -28,8 +28,9 @@ make eval-detector
 export HF_TOKEN=hf_...
 make eval-detector
 
-# Phase 3: Task-Scoped Policy Compiler evaluation (optional Ollama or GEMINI_API_KEY for LLM path)
+# Phase 3 / 3.5: Held-out dev/test & template self-consistency policy evaluation + mode sweep
 make eval-policy
+make sweep-policy
 
 # Start the FastAPI audit & analysis service
 make api

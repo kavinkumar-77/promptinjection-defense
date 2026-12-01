@@ -1,0 +1,77 @@
+{
+  "heldout_path": "tests/fixtures/tasks_heldout.json",
+  "sweep": [
+    {
+      "split": "heldout_dev",
+      "mode": "strict",
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.5333,
+      "llm_used": 0,
+      "p50_ms": 0.251,
+      "p95_ms": 0.644,
+      "status": "OK"
+    },
+    {
+      "split": "heldout_dev",
+      "mode": "balanced",
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.2667,
+      "llm_used": 0,
+      "p50_ms": 0.25,
+      "p95_ms": 0.472,
+      "status": "OK"
+    },
+    {
+      "split": "heldout_dev",
+      "mode": "permissive",
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.2667,
+      "llm_used": 0,
+      "p50_ms": 0.259,
+      "p95_ms": 0.467,
+      "status": "OK"
+    },
+    {
+      "split": "heldout_test",
+      "mode": "strict",
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.6333,
+      "llm_used": 0,
+      "p50_ms": 0.223,
+      "p95_ms": 0.379,
+      "status": "OK"
+    },
+    {
+      "split": "heldout_test",
+      "mode": "balanced",
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.4333,
+      "llm_used": 0,
+      "p50_ms": 0.221,
+      "p95_ms": 0.379,
+      "status": "OK"
+    },
+    {
+      "split": "heldout_test",
+      "mode": "permissive",
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.4,
+      "llm_used": 0,
+      "p50_ms": 0.222,
+      "p95_ms": 0.382,
+      "status": "OK"
+    }
+  ]
+}

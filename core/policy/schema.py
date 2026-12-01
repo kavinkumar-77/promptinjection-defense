@@ -57,11 +57,20 @@ class TaskType(StrEnum):
     GENERAL = "general"
 
 
+class PolicyMode(StrEnum):
+    """Configurable strictness mode controlling origin expansion and writable scope."""
+
+    STRICT = "strict"
+    BALANCED = "balanced"
+    PERMISSIVE = "permissive"
+
+
 class TaskPolicy(BaseModel):
     """Least-privilege security policy scoped to a single trusted user task."""
 
     policy_id: str
     task_hash: str
+    mode: PolicyMode = PolicyMode.BALANCED
     task_type: TaskType = TaskType.GENERAL
     allowed_actions: list[ActionType] = Field(default_factory=list)
     readable_origins: list[str] = Field(default_factory=list)
@@ -97,3 +106,4 @@ class PolicyCompileRequest(BaseModel):
     start_url: str | None = Field(default=None, max_length=2048)
     task_id: str | None = Field(default=None, max_length=128)
     prefer_llm: bool = False
+    mode: PolicyMode = PolicyMode.BALANCED

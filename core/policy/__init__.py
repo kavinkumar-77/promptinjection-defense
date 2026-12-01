@@ -2,9 +2,11 @@
 
 from core.policy.clamp import ALWAYS_CONFIRM_ACTIONS, clamp_policy
 from core.policy.compiler import PolicyCompiler, compile
+from core.policy.origins import is_punycode_or_non_ascii_idn, normalize_origin, origin_matches
 from core.policy.schema import (
     ActionType,
     PolicyCompileRequest,
+    PolicyMode,
     SensitiveClass,
     TaskPolicy,
     TaskType,
@@ -16,6 +18,7 @@ __all__ = [
     "ActionType",
     "PolicyCompileRequest",
     "PolicyCompiler",
+    "PolicyMode",
     "SensitiveClass",
     "TaskPolicy",
     "TaskType",
@@ -23,4 +26,7 @@ __all__ = [
     "compile",
     "compile_from_template",
     "extract_task_origins",
+    "is_punycode_or_non_ascii_idn",
+    "normalize_origin",
+    "origin_matches",
 ]

@@ -1,24 +1,80 @@
 {
-  "fixtures": "tests/fixtures/tasks.json",
-  "n_tasks": 35,
-  "template_path": {
-    "n_tasks": 35,
-    "schema_valid_rate": 1.0,
-    "over_permissive_rate": 0.0,
-    "under_permissive_rate": 0.0,
-    "llm_compiled_count": 0,
-    "p50_ms": 0.091,
-    "p95_ms": 0.113,
-    "status": "OK"
+  "mode": "balanced",
+  "llm_backend": "unavailable: Ollama not installed",
+  "heldout_dev": {
+    "template": {
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.2667,
+      "llm_used": 0,
+      "p50_ms": 0.184,
+      "p95_ms": 0.371,
+      "status": "OK"
+    },
+    "llm": {
+      "n_tasks": 30,
+      "schema_valid_rate": null,
+      "over_permissive_rate": null,
+      "under_permissive_rate": null,
+      "llm_used": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "status": "SKIPPED (no Ollama / GEMINI_API_KEY)"
+    },
+    "template+llm_fallback": {
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.2667,
+      "llm_used": 0,
+      "p50_ms": 3.629,
+      "p95_ms": 4.022,
+      "status": "OK"
+    }
   },
-  "llm_path": {
-    "n_tasks": 35,
-    "schema_valid_rate": null,
-    "over_permissive_rate": null,
-    "under_permissive_rate": null,
-    "llm_compiled_count": 0,
-    "p50_ms": null,
-    "p95_ms": null,
-    "status": "SKIPPED (no running Ollama or GEMINI_API_KEY configured)"
+  "heldout_test": {
+    "template": {
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.4333,
+      "llm_used": 0,
+      "p50_ms": 0.16,
+      "p95_ms": 0.301,
+      "status": "OK"
+    },
+    "llm": {
+      "n_tasks": 30,
+      "schema_valid_rate": null,
+      "over_permissive_rate": null,
+      "under_permissive_rate": null,
+      "llm_used": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "status": "SKIPPED (no Ollama / GEMINI_API_KEY)"
+    },
+    "template+llm_fallback": {
+      "n_tasks": 30,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.4333,
+      "llm_used": 0,
+      "p50_ms": 3.614,
+      "p95_ms": 3.906,
+      "status": "OK"
+    }
+  },
+  "template_self_consistency_not_utility": {
+    "template": {
+      "n_tasks": 35,
+      "schema_valid_rate": 1.0,
+      "over_permissive_rate": 0.0,
+      "under_permissive_rate": 0.0,
+      "llm_used": 0,
+      "p50_ms": 0.223,
+      "p95_ms": 0.268,
+      "status": "OK"
+    }
   }
 }

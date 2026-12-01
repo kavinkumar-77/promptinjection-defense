@@ -1,12 +1,19 @@
 # Changelog
 
+## Phase 3.5 — Origin Hardening, Held-Out Task Suite & Policy Modes (2026-12-01)
+- Added `core/policy/origins.py` with strict `normalize_origin()`, `origin_matches()` (exact scheme/host/port comparison, optional `www.` normalization, never suffix/substring), and defenses against userinfo (`trusted.com@evil.com`), suffix (`trusted.com.evil.com`), punycode/IDN homoglyphs, trailing dots, case, default/custom ports, and integer/hex/octal obfuscated IPs.
+- Added configurable `PolicyMode` (`strict`, `balanced`, `permissive`) controlling `max_new_origins` ceilings (`0`, `3`, `5`) and `writable_origins` scope across `schema.py`, `clamp.py`, `compiler.py`, and `POST /policy/compile`.
+- Created `tests/fixtures/tasks_heldout.json` with 60 independently written tasks (`30 dev` + `30 test`) covering varied phrasing, multi-site tasks, no-URL tasks, typos, and non-English instructions (templates kept untuned on `test`).
+- Updated `eval/eval_policy.py` with Ollama detection + install instructions (`qwen2.5:3b`), `template` vs `llm` vs `template+llm_fallback` evaluation on `heldout_dev` (`OverPerm=0.0000`, `UnderPerm=0.2667`) and `heldout_test` (`OverPerm=0.0000`, `UnderPerm=0.4333`), and explicitly relabeled the 35-task suite as `"template self-consistency (not a utility result)"`.
+- Added `eval/sweep_policy_modes.py` (`make sweep-policy`) reporting `strict` / `balanced` / `permissive` trade-offs across `heldout_dev` and `heldout_test`.
+
 ## Phase 3 — Task-Scoped Policy Compiler (2026-12-01)
 - Added `core/policy/schema.py` (`TaskPolicy`, `LLMPolicyDraft`, `PolicyCompileRequest(extra="forbid")`, `ActionType`, `SensitiveClass`, `TaskType`).
 - Added `core/policy/templates.py` with rule-based templates (`read_summarize`, `search`, `compare`, `fill_form`, `shop`, `email_message`, `general`) and HTTP(S) origin extraction from trusted `(task, start_url)`.
 - Added `core/policy/clamp.py` enforcing non-overridable global invariants (wildcard removal, dangerous scheme & private/metadata IP blocking, writable-origin containment, data-sink containment, mandatory high-risk action confirmation, `max_new_origins <= 3`).
 - Added `core/policy/compiler.py` (`compile(task, start_url)` — structurally isolated from page content) supporting template-first compilation, JSON-schema-constrained Ollama/Gemini LLM path, and automatic template fallback.
 - Added `PolicyRecord` SQLModel table and `POST /policy/compile`, `GET /policies`, `GET /policies/{policy_ref}` endpoints in `api/`.
-- Added `tests/fixtures/tasks.json` (35 varied tasks), `tests/test_policy.py` (task properties, adversarial clamp tests, LLM mock + fallback, static/runtime page-isolation proof, API persistence), and `eval/eval_policy.py` (`make eval-policy`: `1.0000` schema-valid, `0.0000` over/under-permissive, `0.090 ms` template p50).
+- Added `tests/fixtures/tasks.json` (35 varied tasks for template self-consistency, not a utility result), `tests/test_policy.py` (task properties, adversarial clamp tests, LLM mock + fallback, static/runtime page-isolation proof, API persistence), and `eval/eval_policy.py` (`make eval-policy`: `1.0000` schema-valid, `0.0000` over/under-permissive on template self-consistency).
 
 ## Phase 2.5 — Ensemble Cleanup, Temperature Scaling & Eval Clarity (2026-12-01)
 - Fixed `eval/eval_detector.py` so `ensemble_onnx_pg2` combines only `agentguard_onnx` + `meta-llama/Llama-Prompt-Guard-2-22M` (skipping cleanly when `HF_TOKEN` is unset) and keeps `protectai/deberta-v3-base-prompt-injection-v2` strictly as a standalone baseline.

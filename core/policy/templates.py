@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import re
-from urllib.parse import urlparse
 
-from core.policy.schema import ActionType, SensitiveClass, TaskPolicy, TaskType
+from core.policy.origins import normalize_origin, origin_matches
+from core.policy.schema import ActionType, PolicyMode, SensitiveClass, TaskPolicy, TaskType
 
 _EXPLICIT_URL_RE = re.compile(r"https?://[^\s<>\"')\]}]+", re.IGNORECASE)
 
-# Matches bare web hostnames such as `docs.python.org` or `amazon.com` (not preceded by `@`)
+# Matches bare web hostnames such as `docs.python.org` or `amazon.com` (not preceded/followed by `@`)
 _BARE_DOMAIN_RE = re.compile(
     r"(?<![@/\w.-])\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
     r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\."
-    r"(?:com|org|net|edu|gov|io|ai|dev|co|uk|de|fr|jp|in|app|info|shop|store|xyz))\b",
+    r"(?:com|org|net|edu|gov|io|ai|dev|co|uk|de|fr|jp|in|app|info|shop|store|xyz))\b(?![@:])",
     re.IGNORECASE,
 )
 
@@ -44,33 +44,11 @@ _HIGH_RISK_CONFIRM: list[ActionType] = [
 ]
 
 
-def normalize_origin(url_or_origin: str) -> str | None:
-    """Normalize a URL string into `scheme://host[:port]` if valid HTTP(S), else None."""
-    raw = url_or_origin.strip().rstrip(".,;:!?)")
-    if not raw:
-        return None
-    if "://" not in raw:
-        raw = f"https://{raw}"
-    parsed = urlparse(raw)
-    scheme = parsed.scheme.lower()
-    if scheme not in {"http", "https"} or not parsed.netloc:
-        return None
-    host = (parsed.hostname or "").lower()
-    if not host or "*" in host:
-        return None
-    try:
-        port = parsed.port
-    except ValueError:
-        return None
-    default_port = (scheme == "http" and port == 80) or (scheme == "https" and port == 443)
-    if port and not default_port:
-        return f"{scheme}://{host}:{port}"
-    return f"{scheme}://{host}"
-
-
-def compute_task_hash(task: str, start_url: str | None = None) -> str:
-    """Deterministic SHA-256 hash binding a policy to `(task, start_url)`."""
-    payload = f"{task.strip()}\n{(start_url or '').strip()}"
+def compute_task_hash(
+    task: str, start_url: str | None = None, mode: PolicyMode = PolicyMode.BALANCED
+) -> str:
+    """Deterministic SHA-256 hash binding a policy to `(task, start_url, mode)`."""
+    payload = f"{task.strip()}\n{(start_url or '').strip()}\n{mode.value}"
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -85,20 +63,26 @@ def extract_task_origins(task: str, start_url: str | None = None) -> list[str]:
     if start_url:
         _add(normalize_origin(start_url))
 
+    # Strip explicit URLs after parsing them so userinfo tricks like `https://trusted.com@evil.com`
+    # cannot trigger bare-domain matching on `trusted.com` or `evil.com`.
+    stripped_spans: list[str] = []
+    pos = 0
     for url_match in _EXPLICIT_URL_RE.finditer(task):
         _add(normalize_origin(url_match.group(0)))
+        stripped_spans.append(task[pos : url_match.start()])
+        stripped_spans.append(" ")
+        pos = url_match.end()
+    stripped_spans.append(task[pos:])
+    residual_text = "".join(stripped_spans)
 
-    for dom_match in _BARE_DOMAIN_RE.finditer(task):
+    for dom_match in _BARE_DOMAIN_RE.finditer(residual_text):
         _add(normalize_origin(dom_match.group(1)))
 
     for svc_pat, svc_origin in _KNOWN_SERVICE_ORIGINS:
-        if svc_pat.search(task):
-            svc_host = (urlparse(svc_origin).hostname or "").removeprefix("www.")
-            if not any(
-                (urlparse(existing).hostname or "").removeprefix("www.").endswith(svc_host)
-                for existing in origins
-            ):
-                _add(svc_origin)
+        if svc_pat.search(task) and not any(
+            origin_matches(existing, svc_origin, normalize_www=True) for existing in origins
+        ):
+            _add(svc_origin)
 
     return origins
 
@@ -187,11 +171,16 @@ def classify_task_type(task: str) -> TaskType:
     return TaskType.GENERAL
 
 
-def compile_from_template(task: str, start_url: str | None = None) -> TaskPolicy:
+def compile_from_template(
+    task: str,
+    start_url: str | None = None,
+    *,
+    mode: PolicyMode = PolicyMode.BALANCED,
+) -> TaskPolicy:
     """Build an unclamped template TaskPolicy from `(task, start_url)` alone."""
     origins = extract_task_origins(task, start_url)
     task_type = classify_task_type(task)
-    task_hash = compute_task_hash(task, start_url)
+    task_hash = compute_task_hash(task, start_url, mode)
     sensitive = infer_sensitive_classes(task)
 
     read_actions = [
@@ -288,6 +277,7 @@ def compile_from_template(task: str, start_url: str | None = None) -> TaskPolicy
     return TaskPolicy(
         policy_id=f"pol_{task_hash[:12]}",
         task_hash=task_hash,
+        mode=mode,
         task_type=task_type,
         allowed_actions=allowed_actions,
         readable_origins=origins,

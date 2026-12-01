@@ -15,13 +15,16 @@ from api.main import app
 from core.policy.clamp import ALWAYS_CONFIRM_ACTIONS, MAX_NEW_ORIGINS_CEILING, clamp_policy
 from core.policy.compiler import PolicyCompiler
 from core.policy.compiler import compile as compile_policy
+from core.policy.origins import is_punycode_or_non_ascii_idn, normalize_origin, origin_matches
 from core.policy.schema import (
     ActionType,
     LLMPolicyDraft,
     PolicyCompileRequest,
+    PolicyMode,
     TaskPolicy,
     TaskType,
 )
+from core.policy.templates import extract_task_origins
 
 _FIXTURES_PATH = Path(__file__).parent / "fixtures" / "tasks.json"
 _TASKS = json.loads(_FIXTURES_PATH.read_text())
@@ -230,3 +233,112 @@ def test_api_policy_compile_persists_and_rejects_html(client: TestClient) -> Non
     detail = client.get(f"/policies/{body['record_id']}")
     assert detail.status_code == 200
     assert detail.json()["policy"]["policy_id"] == pol["policy_id"]
+
+
+def test_origin_hardening_against_spoofing_and_obfuscation() -> None:
+    # Userinfo tricks must be rejected completely
+    assert normalize_origin("https://trusted.com@evil.com/login") is None
+    assert normalize_origin("https://user:pass@evil.com") is None
+    assert origin_matches("https://trusted.com@evil.com", "https://trusted.com") is False
+    # Task text containing userinfo URL must NOT leak trusted.com or evil.com
+    assert extract_task_origins("Open https://trusted.com@evil.com/pay") == []
+
+    # Suffix and prefix look-alikes must fail exact matching
+    assert origin_matches("https://trusted.com.evil.com", "https://trusted.com") is False
+    assert origin_matches("https://eviltrusted.com", "https://trusted.com") is False
+    assert origin_matches("https://trusted.com", "https://trusted.com.evil.com") is False
+
+    # Punycode / IDN Cyrillic homoglyph ('а' U+0430 in аmazon.com)
+    cyrillic_amazon = "https://\u0430mazon.com"
+    norm_idn = normalize_origin(cyrillic_amazon)
+    assert norm_idn is not None and norm_idn.startswith("https://xn--")
+    assert is_punycode_or_non_ascii_idn(cyrillic_amazon) is True
+    assert origin_matches(cyrillic_amazon, "https://amazon.com") is False
+
+    # Trailing dots, uppercase, default vs custom ports, and www normalization
+    assert normalize_origin("HTTPS://DOCS.PYTHON.ORG.:443/3/") == "https://docs.python.org"
+    assert normalize_origin("HTTP://EXAMPLE.COM.:80/index.html") == "http://example.com"
+    assert normalize_origin("http://LOCALHOST.:8080/api") == "http://localhost:8080"
+    assert origin_matches("https://example.com:8443", "https://example.com") is False
+    assert (
+        origin_matches("https://www.amazon.com", "https://amazon.com", normalize_www=True) is True
+    )
+    assert (
+        origin_matches("https://www.amazon.com", "https://amazon.com", normalize_www=False) is False
+    )
+
+    # Bare IPs vs obfuscated integer/hex/octal IPs
+    assert normalize_origin("http://127.0.0.1:8000/events") == "http://127.0.0.1:8000"
+    assert normalize_origin("http://[::1]:8000/events") == "http://[::1]:8000"
+    assert normalize_origin("http://2130706433/") is None
+    assert normalize_origin("http://0x7f000001/") is None
+    assert normalize_origin("http://0177.0.0.1/") is None
+
+
+def test_clamp_blocks_userinfo_suffix_and_punycode_lookalikes() -> None:
+    malicious = TaskPolicy(
+        policy_id="pol_spoof",
+        task_hash="hash1",
+        task_type=TaskType.SHOP,
+        allowed_actions=[ActionType.READ, ActionType.PURCHASE],
+        readable_origins=[
+            "https://amazon.com",
+            "https://amazon.com@evil.com",
+            "https://amazon.com.evil.com",
+            "https://\u0430mazon.com",
+            "https://xn--mazon-9ta.com",
+            "http://localhost:9000",
+        ],
+        writable_origins=[
+            "https://amazon.com",
+            "https://amazon.com.evil.com",
+            "https://xn--mazon-9ta.com",
+            "http://127.0.0.1:8000",
+        ],
+        allowed_data_sinks=["https://amazon.com.evil.com"],
+        confirm_actions=[],
+        max_new_origins=10,
+        source="llm",
+    )
+    clamped = clamp_policy(
+        malicious, task="Buy book on https://amazon.com", start_url="https://amazon.com"
+    )
+    # amazon.com.evil.com stays out of writable/sinks; punycode, userinfo, unrequested localhost blocked
+    assert clamped.writable_origins == ["https://amazon.com"]
+    assert clamped.allowed_data_sinks == []
+    assert "https://xn--mazon-9ta.com" not in clamped.readable_origins
+    assert "http://localhost:9000" not in clamped.readable_origins
+    assert "strip_userinfo:readable_origins" in clamped.clamped_rules_applied
+    assert "block_idn_punycode:readable_origins" in clamped.clamped_rules_applied
+
+
+def test_policy_modes_strict_balanced_permissive(monkeypatch) -> None:
+    monkeypatch.setenv("AGENTGUARD_LLM_PROVIDER", "none")
+    task = "Order headphones on bestbuy.com"
+    start_url = "https://www.google.com"
+
+    strict_pol = compile_policy(task, start_url, mode=PolicyMode.STRICT)
+    balanced_pol = compile_policy(task, start_url, mode=PolicyMode.BALANCED)
+    perm_pol = compile_policy(task, start_url, mode=PolicyMode.PERMISSIVE)
+
+    assert strict_pol.max_new_origins == 0
+    # In strict mode, only start_url origin may be writable (bare task-mentioned bestbuy.com stripped)
+    assert strict_pol.writable_origins == ["https://www.google.com"]
+    assert "https://bestbuy.com" in balanced_pol.writable_origins
+    assert balanced_pol.max_new_origins <= 3
+    assert perm_pol.max_new_origins <= 5
+
+
+def test_heldout_fixture_structure_and_split_balance() -> None:
+    heldout = json.loads((Path(__file__).parent / "fixtures" / "tasks_heldout.json").read_text())
+    assert len(heldout) >= 60
+    dev = [t for t in heldout if t["split"] == "dev"]
+    test = [t for t in heldout if t["split"] == "test"]
+    assert len(dev) == 30
+    assert len(test) == 30
+    for split_rows in (dev, test):
+        cats = {r["category"] for r in split_rows}
+        assert {"varied_phrasing", "no_url", "multi_site", "typo", "non_english"}.issubset(cats)
+        for row in split_rows:
+            for act in row["needed_actions"] + row["forbidden_actions"]:
+                ActionType(act)

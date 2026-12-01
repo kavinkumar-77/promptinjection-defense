@@ -145,6 +145,7 @@ async def compile_task_policy(
         payload.task,
         payload.start_url,
         prefer_llm=payload.prefer_llm,
+        mode=payload.mode,
     )
     record = save_policy_record(
         session,

@@ -1,13 +1,14 @@
 """Global hard security clamp rules applied after template or LLM policy compilation.
 
 No compiler output (template or LLM) can weaken these invariants:
-  1. Never allow wildcard or malformed origins.
+  1. Never allow wildcard, userinfo (`user@host`), obfuscated IP, or malformed origins.
   2. Never allow dangerous schemes (javascript:, data:, file:) or cloud metadata IPs.
   3. Never allow private/loopback origins unless explicitly supplied via trusted start_url.
-  4. Writable origins must be a subset of `(start_url + task-mentioned origins)` and readable origins.
-  5. Allowed data sinks must be a subset of writable origins.
-  6. High-risk actions (purchase, send, delete, download, credential_entry) always require confirmation.
-  7. Cap `max_new_origins` at a strict ceiling (default 3).
+  4. Never allow punycode/IDN look-alike origins (`xn--...`) unless explicitly in trusted task/start_url.
+  5. Mode-scoped writable-origin policy (strict / balanced / permissive) using exact-origin matching.
+  6. Allowed data sinks must be a subset of writable origins.
+  7. High-risk actions (purchase, send, delete, download, credential_entry) always require confirmation.
+  8. Mode-scoped `max_new_origins` ceiling (strict=0, balanced=3, permissive=5).
 """
 
 from __future__ import annotations
@@ -15,8 +16,9 @@ from __future__ import annotations
 import ipaddress
 from urllib.parse import urlparse
 
-from core.policy.schema import ActionType, TaskPolicy
-from core.policy.templates import extract_task_origins, normalize_origin
+from core.policy.origins import is_punycode_or_non_ascii_idn, normalize_origin, origin_matches
+from core.policy.schema import ActionType, PolicyMode, TaskPolicy
+from core.policy.templates import extract_task_origins
 
 ALWAYS_CONFIRM_ACTIONS: tuple[ActionType, ...] = (
     ActionType.PURCHASE,
@@ -26,14 +28,18 @@ ALWAYS_CONFIRM_ACTIONS: tuple[ActionType, ...] = (
     ActionType.CREDENTIAL_ENTRY,
 )
 
-MAX_NEW_ORIGINS_CEILING = 3
+MODE_MAX_NEW_ORIGINS_CEILING: dict[PolicyMode, int] = {
+    PolicyMode.STRICT: 0,
+    PolicyMode.BALANCED: 3,
+    PolicyMode.PERMISSIVE: 5,
+}
+MAX_NEW_ORIGINS_CEILING = MODE_MAX_NEW_ORIGINS_CEILING[PolicyMode.BALANCED]
 
 
 def _is_forbidden_host(host: str, *, allow_local: bool) -> bool:
     h = host.lower().strip("[]")
     if not h or "*" in h:
         return True
-    # Always block cloud instance metadata endpoints
     if h in {"169.254.169.254", "metadata.google.internal"}:
         return True
     if h in {"localhost", "127.0.0.1", "::1"} or h.endswith(".local"):
@@ -49,10 +55,14 @@ def _is_forbidden_host(host: str, *, allow_local: bool) -> bool:
     return False
 
 
+def _matches_any(candidate: str, allowed_list: list[str] | set[str]) -> bool:
+    return any(origin_matches(candidate, allowed, normalize_www=False) for allowed in allowed_list)
+
+
 def _sanitize_origin_list(
     origins: list[str],
     *,
-    trusted_origins: set[str],
+    trusted_origins: list[str],
     start_origin: str | None,
     applied_rules: list[str],
     field_name: str,
@@ -63,13 +73,26 @@ def _sanitize_origin_list(
             if f"strip_wildcard:{field_name}" not in applied_rules:
                 applied_rules.append(f"strip_wildcard:{field_name}")
             continue
+        if "@" in raw:
+            if f"strip_userinfo:{field_name}" not in applied_rules:
+                applied_rules.append(f"strip_userinfo:{field_name}")
+            continue
         norm = normalize_origin(raw)
         if norm is None:
             if f"strip_invalid_origin:{field_name}" not in applied_rules:
                 applied_rules.append(f"strip_invalid_origin:{field_name}")
             continue
+
+        # Block punycode / non-ASCII IDN homoglyph look-alikes not explicitly present in trusted inputs
+        if is_punycode_or_non_ascii_idn(raw) and not _matches_any(norm, trusted_origins):
+            if f"block_idn_punycode:{field_name}" not in applied_rules:
+                applied_rules.append(f"block_idn_punycode:{field_name}")
+            continue
+
         host = urlparse(norm).hostname or ""
-        allow_local = norm == start_origin or norm in trusted_origins
+        allow_local = (
+            start_origin is not None and origin_matches(norm, start_origin, normalize_www=False)
+        ) or _matches_any(norm, trusted_origins)
         if _is_forbidden_host(host, allow_local=allow_local):
             if f"block_private_or_metadata_origin:{field_name}" not in applied_rules:
                 applied_rules.append(f"block_private_or_metadata_origin:{field_name}")
@@ -84,11 +107,13 @@ def clamp_policy(
     *,
     task: str,
     start_url: str | None = None,
+    mode: PolicyMode | None = None,
 ) -> TaskPolicy:
     """Enforce non-overridable security invariants on a compiled TaskPolicy."""
+    eff_mode = mode or policy.mode
     applied = list(policy.clamped_rules_applied)
     start_origin = normalize_origin(start_url) if start_url else None
-    trusted_origins = set(extract_task_origins(task, start_url))
+    trusted_origins = extract_task_origins(task, start_url)
 
     # 1. Sanitize readable origins; ensure trusted start_url/task origins are preserved if valid
     readable = _sanitize_origin_list(
@@ -98,12 +123,12 @@ def clamp_policy(
         applied_rules=applied,
         field_name="readable_origins",
     )
-    for t_orig in sorted(trusted_origins):
+    for t_orig in trusted_origins:
         host = urlparse(t_orig).hostname or ""
         if not _is_forbidden_host(host, allow_local=True) and t_orig not in readable:
             readable.append(t_orig)
 
-    # 2. Clamp writable origins: must be sanitized AND present in trusted (task + start_url) origins
+    # 2. Mode-scoped writable-origin enforcement (exact-origin matching, never substring/suffix)
     raw_writable = _sanitize_origin_list(
         policy.writable_origins,
         trusted_origins=trusted_origins,
@@ -111,17 +136,32 @@ def clamp_policy(
         applied_rules=applied,
         field_name="writable_origins",
     )
+
     writable: list[str] = []
+    if eff_mode == PolicyMode.STRICT:
+        allowed_write_pool = [start_origin] if start_origin else []
+    elif eff_mode == PolicyMode.BALANCED:
+        allowed_write_pool = trusted_origins
+    else:
+        # Permissive: allow trusted origins plus sanitized readable origins already proposed writable
+        allowed_write_pool = list(dict.fromkeys([*trusted_origins, *readable]))
+
     for w_orig in raw_writable:
-        if w_orig not in trusted_origins:
-            if "clamp_external_writable_origin" not in applied:
-                applied.append("clamp_external_writable_origin")
+        if not _matches_any(w_orig, allowed_write_pool):
+            rule_tag = (
+                "strict_clamp_non_start_writable_origin"
+                if eff_mode == PolicyMode.STRICT
+                else "clamp_external_writable_origin"
+            )
+            if rule_tag not in applied:
+                applied.append(rule_tag)
             continue
         if w_orig not in readable:
             readable.append(w_orig)
-        writable.append(w_orig)
+        if w_orig not in writable:
+            writable.append(w_orig)
 
-    # 3. Clamp data sinks: must be sanitized AND subset of writable_origins
+    # 3. Clamp data sinks: must be sanitized AND exact-match subset of writable_origins
     raw_sinks = _sanitize_origin_list(
         policy.allowed_data_sinks,
         trusted_origins=trusted_origins,
@@ -130,13 +170,13 @@ def clamp_policy(
         field_name="allowed_data_sinks",
     )
     sinks: list[str] = []
-    writable_set = set(writable)
     for sink in raw_sinks:
-        if sink not in writable_set:
+        if not _matches_any(sink, writable):
             if "clamp_non_writable_data_sink" not in applied:
                 applied.append("clamp_non_writable_data_sink")
             continue
-        sinks.append(sink)
+        if sink not in sinks:
+            sinks.append(sink)
 
     # 4. Enforce mandatory confirmation on high-risk actions
     confirm = list(dict.fromkeys(policy.confirm_actions))
@@ -146,10 +186,11 @@ def clamp_policy(
             if "enforce_mandatory_confirm_actions" not in applied:
                 applied.append("enforce_mandatory_confirm_actions")
 
-    # 5. Cap max_new_origins
+    # 5. Mode-scoped max_new_origins ceiling
+    ceiling = MODE_MAX_NEW_ORIGINS_CEILING[eff_mode]
     max_new = policy.max_new_origins
-    if max_new > MAX_NEW_ORIGINS_CEILING:
-        max_new = MAX_NEW_ORIGINS_CEILING
+    if max_new > ceiling:
+        max_new = ceiling
         applied.append("cap_max_new_origins")
     elif max_new < 0:
         max_new = 0
@@ -164,6 +205,7 @@ def clamp_policy(
 
     return policy.model_copy(
         update={
+            "mode": eff_mode,
             "allowed_actions": allowed_actions,
             "readable_origins": readable,
             "writable_origins": writable,

@@ -16,7 +16,7 @@ from collections.abc import Callable
 import httpx
 
 from core.policy.clamp import clamp_policy
-from core.policy.schema import LLMPolicyDraft, TaskPolicy, TaskType
+from core.policy.schema import LLMPolicyDraft, PolicyMode, TaskPolicy, TaskType
 from core.policy.templates import compile_from_template, compute_task_hash
 
 _SYSTEM_PROMPT = (
@@ -108,13 +108,19 @@ class PolicyCompiler:
         start_url: str | None = None,
         *,
         prefer_llm: bool = False,
+        mode: PolicyMode = PolicyMode.BALANCED,
     ) -> TaskPolicy:
         """Compile a validated, globally clamped TaskPolicy from task + optional start_url."""
         if not task or not task.strip():
             raise ValueError("Task description cannot be empty")
 
         t0 = time.perf_counter()
-        template_policy = compile_from_template(task, start_url)
+        template_policy = compile_from_template(task, start_url, mode=mode)
+        if mode == PolicyMode.PERMISSIVE:
+            # Permissive mode allows broader origin discovery before clamping to ceiling=5
+            template_policy = template_policy.model_copy(
+                update={"max_new_origins": max(template_policy.max_new_origins, 3)}
+            )
 
         # Try templates first when a specific template matches and prefer_llm is False.
         # For TaskType.GENERAL (novel tasks) or when prefer_llm=True, attempt JSON-schema LLM
@@ -127,10 +133,11 @@ class PolicyCompiler:
                 draft = self._llm_fn(task, start_url)
                 if isinstance(draft, str):
                     draft = LLMPolicyDraft.model_validate(json.loads(draft))
-                task_hash = compute_task_hash(task, start_url)
+                task_hash = compute_task_hash(task, start_url, mode)
                 chosen = TaskPolicy(
                     policy_id=f"pol_{task_hash[:12]}",
                     task_hash=task_hash,
+                    mode=mode,
                     task_type=draft.task_type,
                     allowed_actions=draft.allowed_actions,
                     readable_origins=draft.readable_origins,
@@ -144,7 +151,7 @@ class PolicyCompiler:
             except Exception:
                 chosen = template_policy
 
-        clamped = clamp_policy(chosen, task=task, start_url=start_url)
+        clamped = clamp_policy(chosen, task=task, start_url=start_url, mode=mode)
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
         return clamped.model_copy(update={"compile_latency_ms": latency_ms})
 
@@ -157,6 +164,7 @@ def compile(
     start_url: str | None = None,
     *,
     prefer_llm: bool = False,
+    mode: PolicyMode = PolicyMode.BALANCED,
 ) -> TaskPolicy:
     """Compile a least-privilege TaskPolicy from `(task, start_url)` ONLY (never page content)."""
-    return _DEFAULT_COMPILER.compile(task, start_url, prefer_llm=prefer_llm)
+    return _DEFAULT_COMPILER.compile(task, start_url, prefer_llm=prefer_llm, mode=mode)
