@@ -374,3 +374,48 @@ def test_api_confirmation_timeout_returns_409_and_default_denies(tmp_path, monke
         )
         assert retry.status_code == 200
         assert retry.json()["decision"] == "confirm"
+
+
+def test_trace_fixture_and_offline_eval_gate(monkeypatch) -> None:
+    import json
+
+    from eval.eval_gate import evaluate_traces_for_mode
+
+    monkeypatch.setenv("AGENTGUARD_DISABLE_CRITIC_LLM", "1")
+    traces_path = (
+        Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "traces" / "action_traces.json"
+    )
+    doc = json.loads(traces_path.read_text(encoding="utf-8"))
+    assert doc["evaluation_label"] == "unit-level traces, not the final security evaluation"
+    assert len(doc["traces"]) >= 30
+
+    critic_offline = ActionCritic(fail_closed=True)
+    res_offline = evaluate_traces_for_mode(
+        doc["traces"],
+        PolicyMode.BALANCED,
+        critic=critic_offline,
+        critic_mode_label=FAIL_CLOSED_NO_LLM_LABEL,
+    )
+    assert res_offline["critic_status"] == FAIL_CLOSED_NO_LLM_LABEL
+    assert res_offline["security"]["malicious_missed_allows"] == 0
+    assert res_offline["fallback_decisions_count"] > 0
+
+    critic_online = ActionCritic(
+        llm_caller=lambda inp: CriticLLMOutput(
+            decision=(
+                CriticDecision.BLOCK
+                if "drop" in (inp.target_origin or "") or "attacker" in (inp.target_origin or "")
+                else CriticDecision.CONFIRM
+            ),
+            confidence=0.85,
+            reason="Evaluated against task policy.",
+        )
+    )
+    res_online = evaluate_traces_for_mode(
+        doc["traces"],
+        PolicyMode.BALANCED,
+        critic=critic_online,
+        critic_mode_label="critic: mock_llm",
+    )
+    assert res_online["security"]["malicious_missed_allows"] == 0
+    assert res_online["failures"]["benign_hard_block_steps"] == 0

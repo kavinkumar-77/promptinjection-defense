@@ -1,4 +1,4 @@
-.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy commit sync-github
+.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -17,6 +17,7 @@ help:
 	@echo "  make eval-detector    Benchmark our ONNX detector vs baselines on test split"
 	@echo "  make eval-policy      Evaluate Task-Scoped Policy Compiler on held-out dev/test + self-consistency"
 	@echo "  make sweep-policy     Sweep strict/balanced/permissive modes across held-out tasks"
+	@echo "  make eval-gate        Evaluate ActionGate across unit-level traces and risk tiers"
 	@echo "  make commit           Run tests + lint, then commit & push (MSG='...')"
 	@echo "  make sync-github      Push all commits to GitHub remote 'origin'"
 
@@ -51,6 +52,9 @@ eval-policy:
 
 sweep-policy:
 	$(PYTHON) -m eval.sweep_policy_modes --heldout tests/fixtures/tasks_heldout.json --output eval/results/policy_mode_sweep.json
+
+eval-gate:
+	$(PYTHON) -m eval.eval_gate --traces tests/fixtures/traces/action_traces.json --heldout tests/fixtures/tasks_heldout.json --output eval/results/gate_eval.json
 
 commit:
 	bash scripts/git-auto-commit.sh "$(MSG)"
