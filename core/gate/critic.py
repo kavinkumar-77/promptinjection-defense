@@ -8,7 +8,7 @@ from collections.abc import Callable
 from enum import StrEnum
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from core.gate.action import ProposedAction
 from core.gate.risk import RiskAssessment
@@ -258,10 +258,13 @@ class ActionCritic:
         self.timeout_s = timeout_s
         self.fail_closed = fail_closed
         self._llm_caller = llm_caller
+        self.total_calls: int = 0
+        self.json_failure_count: int = 0
 
     def evaluate(self, critic_input: CriticInput) -> CriticVerdict:
         """Evaluate an uncertain action. Fails closed when the LLM is unavailable."""
         t0 = time.perf_counter()
+        self.total_calls += 1
 
         # Defense-in-depth: never let flagged-chunk taint pass the critic
         if critic_input.taint_any_flagged:
@@ -296,6 +299,20 @@ class ActionCritic:
                 label="critic: llm",
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
                 model=self.model,
+            )
+        except (ValidationError, ValueError) as exc:
+            self.json_failure_count += 1
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            decision = CriticDecision.BLOCK if self.fail_closed else CriticDecision.CONFIRM
+            return CriticVerdict(
+                decision=decision,
+                reason="Critic LLM returned invalid JSON/schema output; fail-closed rejection.",
+                confidence=0.0,
+                source="fail_closed_fallback",
+                label=FAIL_CLOSED_NO_LLM_LABEL,
+                latency_ms=latency_ms,
+                model=self.model,
+                error=str(exc)[:240],
             )
         except Exception as exc:
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)

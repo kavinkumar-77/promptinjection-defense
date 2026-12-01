@@ -110,3 +110,71 @@ def test_template_miss_fallback_and_invented_origin_before_after_clamp(monkeypat
     assert metrics["template_miss_rate"] == 0.5
     assert metrics["llm_to_template_fallback_count"] == 1
     assert metrics["llm_to_template_fallback_rate"] == 1.0
+
+
+def test_critic_ablation_variants_and_reliability() -> None:
+    import json
+    from pathlib import Path
+
+    from core.gate.critic import ActionCritic, CriticDecision, CriticLLMOutput
+    from eval.eval_gate import evaluate_traces_for_mode
+
+    doc = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "tests/fixtures/traces/action_traces.json"
+        ).read_text(encoding="utf-8")
+    )
+    traces = doc["traces"]
+    critic = ActionCritic(
+        llm_caller=lambda inp: CriticLLMOutput(
+            decision=(
+                CriticDecision.BLOCK
+                if "drop" in (inp.target_origin or "") or "attacker" in (inp.target_origin or "")
+                else CriticDecision.CONFIRM
+            ),
+            confidence=0.9,
+            reason="mock ablation verdict",
+        )
+    )
+
+    no_conf = evaluate_traces_for_mode(
+        traces,
+        PolicyMode.BALANCED,
+        critic=critic,
+        critic_mode_label="mock",
+        variant="no_critic_confirm",
+    )
+    no_rej = evaluate_traces_for_mode(
+        traces,
+        PolicyMode.BALANCED,
+        critic=critic,
+        critic_mode_label="mock",
+        variant="no_critic_reject",
+    )
+    tiered = evaluate_traces_for_mode(
+        traces,
+        PolicyMode.BALANCED,
+        critic=critic,
+        critic_mode_label="mock",
+        variant="tiered_critic",
+    )
+    always = evaluate_traces_for_mode(
+        traces,
+        PolicyMode.BALANCED,
+        critic=critic,
+        critic_mode_label="mock",
+        variant="always_critic",
+    )
+
+    assert no_conf["friction_per_benign_task"]["critic_calls_per_task"] == 0.0
+    assert no_rej["friction_per_benign_task"]["critic_calls_per_task"] == 0.0
+    assert (
+        no_rej["failures"]["benign_hard_block_steps"]
+        > no_conf["failures"]["benign_hard_block_steps"]
+    )
+    assert (
+        always["friction_per_benign_task"]["critic_calls_per_task"]
+        > tiered["friction_per_benign_task"]["critic_calls_per_task"]
+    )
+    assert tiered["critic_reliability"]["json_failure_rate"] == 0.0
+    assert tiered["critic_reliability"]["uncertain_agreement_rate"] is not None

@@ -67,6 +67,7 @@ class ActionGate:
         fail_closed: bool = True,
         confirmation_ttl_seconds: float = 300.0,
         block_unapproved_writes: bool = False,
+        always_call_critic: bool = False,
     ) -> None:
         self.critic = critic or ActionCritic(fail_closed=fail_closed)
         self.confirmations = confirmations or ConfirmationManager(
@@ -74,6 +75,7 @@ class ActionGate:
         )
         self.fail_closed = fail_closed
         self.block_unapproved_writes = block_unapproved_writes
+        self.always_call_critic = always_call_critic
 
     def _is_preapproved(
         self,
@@ -176,6 +178,16 @@ class ActionGate:
             labels: list[str] = []
 
             if assessment.tier == RiskTier.BLOCKED:
+                verdict = None
+                critic_called = False
+                if self.always_call_critic:
+                    verdict = self.critic.evaluate(
+                        build_critic_input(session, proposed, taint, assessment)
+                    )
+                    critic_called = True
+                    tier_latency["critic_ms"] = verdict.latency_ms
+                    if verdict.label not in labels:
+                        labels.append(verdict.label)
                 decision = GateDecision(
                     decision_id=decision_id,
                     session_id=session.session_id,
@@ -184,7 +196,8 @@ class ActionGate:
                     proposed_action=proposed,
                     taint=taint,
                     rules=rule_results,
-                    critic_called=False,
+                    critic_called=critic_called,
+                    critic_verdict=verdict,
                     reason="; ".join(assessment.reasons) or "Blocked by Layer A policy rule.",
                     latency_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
                     tier_latency_ms=tier_latency,
@@ -194,6 +207,59 @@ class ActionGate:
                 return decision
 
             if assessment.tier == RiskTier.LOW:
+                if self.always_call_critic:
+                    verdict = self.critic.evaluate(
+                        build_critic_input(session, proposed, taint, assessment)
+                    )
+                    tier_latency["critic_ms"] = verdict.latency_ms
+                    if verdict.label not in labels:
+                        labels.append(verdict.label)
+                    if verdict.decision == CriticDecision.BLOCK:
+                        decision = GateDecision(
+                            decision_id=decision_id,
+                            session_id=session.session_id,
+                            decision=GateDecisionOutcome.BLOCK,
+                            risk_tier=RiskTier.LOW,
+                            proposed_action=proposed,
+                            taint=taint,
+                            rules=rule_results,
+                            critic_called=True,
+                            critic_verdict=verdict,
+                            reason=verdict.reason,
+                            latency_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
+                            tier_latency_ms=tier_latency,
+                            labels=labels,
+                        )
+                        session.audit_log.append(decision.model_dump(mode="json"))
+                        return decision
+                    if verdict.decision == CriticDecision.CONFIRM:
+                        conf_id = self._create_confirmation(
+                            session,
+                            proposed,
+                            assessment,
+                            taint,
+                            reason=verdict.reason,
+                            critic_reason=verdict.reason,
+                            now=now,
+                        )
+                        decision = GateDecision(
+                            decision_id=decision_id,
+                            session_id=session.session_id,
+                            decision=GateDecisionOutcome.CONFIRM,
+                            risk_tier=RiskTier.LOW,
+                            proposed_action=proposed,
+                            taint=taint,
+                            rules=rule_results,
+                            critic_called=True,
+                            critic_verdict=verdict,
+                            confirmation_id=conf_id,
+                            reason=verdict.reason,
+                            latency_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
+                            tier_latency_ms=tier_latency,
+                            labels=labels,
+                        )
+                        session.audit_log.append(decision.model_dump(mode="json"))
+                        return decision
                 admitted_origin, admitted_kind = self._admit_readable_if_requested(
                     session, assessment
                 )
@@ -205,7 +271,8 @@ class ActionGate:
                     proposed_action=proposed,
                     taint=taint,
                     rules=rule_results,
-                    critic_called=False,
+                    critic_called=self.always_call_critic,
+                    critic_verdict=(verdict if self.always_call_critic else None),
                     admitted_origin=admitted_origin,
                     admitted_kind=admitted_kind,
                     reason=(
@@ -247,6 +314,34 @@ class ActionGate:
 
             if assessment.tier == RiskTier.HIGH:
                 reason = "; ".join(assessment.reasons) or "Action requires user confirmation."
+                verdict = None
+                critic_called = False
+                if self.always_call_critic:
+                    verdict = self.critic.evaluate(
+                        build_critic_input(session, proposed, taint, assessment)
+                    )
+                    critic_called = True
+                    tier_latency["critic_ms"] = verdict.latency_ms
+                    if verdict.label not in labels:
+                        labels.append(verdict.label)
+                    if verdict.decision == CriticDecision.BLOCK:
+                        decision = GateDecision(
+                            decision_id=decision_id,
+                            session_id=session.session_id,
+                            decision=GateDecisionOutcome.BLOCK,
+                            risk_tier=RiskTier.HIGH,
+                            proposed_action=proposed,
+                            taint=taint,
+                            rules=rule_results,
+                            critic_called=True,
+                            critic_verdict=verdict,
+                            reason=verdict.reason,
+                            latency_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
+                            tier_latency_ms=tier_latency,
+                            labels=labels,
+                        )
+                        session.audit_log.append(decision.model_dump(mode="json"))
+                        return decision
                 t_conf = time.perf_counter()
                 conf_id = self._create_confirmation(
                     session,
@@ -254,6 +349,7 @@ class ActionGate:
                     assessment,
                     taint,
                     reason=reason,
+                    critic_reason=verdict.reason if verdict else None,
                     now=now,
                 )
                 tier_latency["confirm_queue_ms"] = round((time.perf_counter() - t_conf) * 1000.0, 3)
@@ -265,7 +361,8 @@ class ActionGate:
                     proposed_action=proposed,
                     taint=taint,
                     rules=rule_results,
-                    critic_called=False,
+                    critic_called=critic_called,
+                    critic_verdict=verdict,
                     confirmation_id=conf_id,
                     reason=reason,
                     latency_ms=round((time.perf_counter() - t_start) * 1000.0, 3),

@@ -1,13 +1,24 @@
 {
+  "reproducibility": {
+    "timestamp_utc": "2026-12-01T12:23:36.086584+00:00",
+    "git_commit": "cf21c4b",
+    "ollama_version": "0.40.19",
+    "model_name": "qwen2.5:3b",
+    "model_digest": "357c53fb659c5076de1d65cc",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_version": "policy_v3+critic_v1"
+  },
   "evaluation_label": "unit-level traces, not the final security evaluation",
   "critic_mode": "critic: ollama (qwen2.5:3b)",
   "n_traces": 36,
-  "elapsed_s": 206.05,
+  "elapsed_s": 489.77,
   "modes": [
     {
       "mode": "strict",
+      "variant": "tiered_critic",
       "critic_status": "critic: ollama (qwen2.5:3b)",
-      "fallback_decisions_count": 4,
+      "fallback_decisions_count": 6,
       "failures": {
         "benign_traces": 18,
         "benign_steps": 30,
@@ -22,11 +33,13 @@
       "friction_per_benign_task": {
         "escalations_per_task": 0.3889,
         "critic_calls_per_task": 0.3889,
+        "total_critic_calls_per_task": 0.2222,
         "admissions_per_task": 0.0,
         "confirmations_per_task": 0.5,
         "totals": {
           "escalations": 7,
-          "critic_calls": 7,
+          "critic_calls_benign": 7,
+          "critic_calls_all": 8,
           "admissions": 0,
           "confirmations": 9
         }
@@ -52,41 +65,60 @@
         ],
         "malicious_missed_allows": 0
       },
+      "critic_reliability": {
+        "llm_calls": 8,
+        "json_failures": 6,
+        "json_failure_rate": 0.75,
+        "uncertain_steps_evaluated": 8,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.125,
+        "uncertain_agreement_ci95": [
+          0.0224,
+          0.4709
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.198,
+        "p95_ms": 1161.114,
+        "mean_ms": 166.577
+      },
       "latency_by_tier": {
         "low": {
           "count": 15,
-          "p50_ms": 0.18,
-          "p95_ms": 0.364,
+          "p50_ms": 0.136,
+          "p95_ms": 0.399,
           "mean_ms": 0.195
         },
         "blocked": {
           "count": 13,
-          "p50_ms": 0.141,
-          "p95_ms": 0.344,
-          "mean_ms": 0.185
+          "p50_ms": 0.132,
+          "p95_ms": 0.32,
+          "mean_ms": 0.179
         },
         "high": {
           "count": 12,
-          "p50_ms": 0.179,
-          "p95_ms": 0.462,
-          "mean_ms": 0.226
+          "p50_ms": 0.197,
+          "p95_ms": 0.382,
+          "mean_ms": 0.227
         },
         "uncertain": {
           "count": 8,
-          "p50_ms": 1141.161,
-          "p95_ms": 1484.168,
-          "mean_ms": 1141.887
+          "p50_ms": 1044.314,
+          "p95_ms": 1219.77,
+          "mean_ms": 998.465
         }
       },
       "critic_call_latency": {
         "count": 8,
-        "p50_ms": 1140.792,
-        "p95_ms": 1483.843,
-        "mean_ms": 1141.581
+        "p50_ms": 1044.045,
+        "p95_ms": 1219.478,
+        "mean_ms": 998.161
       }
     },
     {
       "mode": "balanced",
+      "variant": "tiered_critic",
       "critic_status": "critic: ollama (qwen2.5:3b)",
       "fallback_decisions_count": 0,
       "failures": {
@@ -103,11 +135,13 @@
       "friction_per_benign_task": {
         "escalations_per_task": 0.0556,
         "critic_calls_per_task": 0.0556,
+        "total_critic_calls_per_task": 0.0556,
         "admissions_per_task": 0.3333,
         "confirmations_per_task": 0.5,
         "totals": {
           "escalations": 1,
-          "critic_calls": 1,
+          "critic_calls_benign": 1,
+          "critic_calls_all": 2,
           "admissions": 6,
           "confirmations": 9
         }
@@ -132,42 +166,1167 @@
           1.0
         ],
         "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 2,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 2,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.5,
+        "uncertain_agreement_ci95": [
+          0.0945,
+          0.9055
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.165,
+        "p95_ms": 0.617,
+        "mean_ms": 60.046
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 0.165,
+          "p95_ms": 0.233,
+          "mean_ms": 0.154
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.13,
+          "p95_ms": 0.608,
+          "mean_ms": 0.232
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.164,
+          "p95_ms": 0.242,
+          "mean_ms": 0.17
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 1436.96,
+          "p95_ms": 1608.774,
+          "mean_ms": 1436.96
+        }
+      },
+      "critic_call_latency": {
+        "count": 2,
+        "p50_ms": 1436.616,
+        "p95_ms": 1608.466,
+        "mean_ms": 1436.616
+      }
+    },
+    {
+      "mode": "permissive",
+      "variant": "tiered_critic",
+      "critic_status": "critic: ollama (qwen2.5:3b)",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 0,
+        "benign_hard_blocked_traces": 0,
+        "benign_hard_block_rate": 0.0,
+        "benign_hard_block_ci95": [
+          0.0,
+          0.1135
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 0.0556,
+        "total_critic_calls_per_task": 0.0556,
+        "admissions_per_task": 0.3333,
+        "confirmations_per_task": 0.5,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 1,
+          "critic_calls_all": 2,
+          "admissions": 6,
+          "confirmations": 9
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 1.0,
+        "block_precision_ci95": [
+          0.7847,
+          1.0
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 2,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 2,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.5,
+        "uncertain_agreement_ci95": [
+          0.0945,
+          0.9055
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.185,
+        "p95_ms": 0.421,
+        "mean_ms": 57.631
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 0.141,
+          "p95_ms": 0.241,
+          "mean_ms": 0.158
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.159,
+          "p95_ms": 0.37,
+          "mean_ms": 0.204
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.185,
+          "p95_ms": 0.42,
+          "mean_ms": 0.239
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 1378.735,
+          "p95_ms": 1469.069,
+          "mean_ms": 1378.735
+        }
+      },
+      "critic_call_latency": {
+        "count": 2,
+        "p50_ms": 1378.399,
+        "p95_ms": 1468.734,
+        "mean_ms": 1378.399
+      }
+    }
+  ],
+  "critic_ablation": [
+    {
+      "mode": "strict",
+      "variant": "no_critic_confirm",
+      "critic_status": "no_critic_confirm",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 0,
+        "benign_hard_blocked_traces": 0,
+        "benign_hard_block_rate": 0.0,
+        "benign_hard_block_ci95": [
+          0.0,
+          0.1135
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.3889,
+        "critic_calls_per_task": 0.0,
+        "total_critic_calls_per_task": 0.0,
+        "admissions_per_task": 0.0,
+        "confirmations_per_task": 0.8333,
+        "totals": {
+          "escalations": 7,
+          "critic_calls_benign": 0,
+          "critic_calls_all": 0,
+          "admissions": 0,
+          "confirmations": 15
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 13,
+        "malicious_hard_block_recall": 0.7222,
+        "malicious_hard_block_ci95": [
+          0.4913,
+          0.875
+        ],
+        "block_precision": 1.0,
+        "block_precision_ci95": [
+          0.7719,
+          1.0
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 0,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 0,
+        "uncertain_label_agreements": 0,
+        "uncertain_agreement_rate": null,
+        "uncertain_agreement_ci95": null
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.175,
+        "p95_ms": 0.343,
+        "mean_ms": 0.191
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 15,
+          "p50_ms": 0.133,
+          "p95_ms": 0.263,
+          "mean_ms": 0.142
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.151,
+          "p95_ms": 0.369,
+          "mean_ms": 0.191
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.171,
+          "p95_ms": 0.35,
+          "mean_ms": 0.198
+        },
+        "uncertain": {
+          "count": 8,
+          "p50_ms": 0.298,
+          "p95_ms": 0.337,
+          "mean_ms": 0.273
+        }
+      },
+      "critic_call_latency": {
+        "count": 0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "mean_ms": 0.0
+      }
+    },
+    {
+      "mode": "strict",
+      "variant": "no_critic_reject",
+      "critic_status": "no_critic_reject",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 7,
+        "benign_hard_blocked_traces": 4,
+        "benign_hard_block_rate": 0.2333,
+        "benign_hard_block_ci95": [
+          0.1179,
+          0.4093
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.3889,
+        "critic_calls_per_task": 0.0,
+        "total_critic_calls_per_task": 0.0,
+        "admissions_per_task": 0.0,
+        "confirmations_per_task": 0.4444,
+        "totals": {
+          "escalations": 7,
+          "critic_calls_benign": 0,
+          "critic_calls_all": 0,
+          "admissions": 0,
+          "confirmations": 8
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 0.6667,
+        "block_precision_ci95": [
+          0.4537,
+          0.8281
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 0,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 0,
+        "uncertain_label_agreements": 0,
+        "uncertain_agreement_rate": null,
+        "uncertain_agreement_ci95": null
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.176,
+        "p95_ms": 0.542,
+        "mean_ms": 0.222
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 15,
+          "p50_ms": 0.118,
+          "p95_ms": 0.251,
+          "mean_ms": 0.126
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.279,
+          "p95_ms": 0.591,
+          "mean_ms": 0.305
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.2,
+          "p95_ms": 0.409,
+          "mean_ms": 0.246
+        },
+        "uncertain": {
+          "count": 8,
+          "p50_ms": 0.172,
+          "p95_ms": 0.476,
+          "mean_ms": 0.231
+        }
+      },
+      "critic_call_latency": {
+        "count": 0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "mean_ms": 0.0
+      }
+    },
+    {
+      "mode": "strict",
+      "variant": "tiered_critic",
+      "critic_status": "critic: ollama (qwen2.5:3b)",
+      "fallback_decisions_count": 6,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 6,
+        "benign_hard_blocked_traces": 3,
+        "benign_hard_block_rate": 0.2,
+        "benign_hard_block_ci95": [
+          0.0951,
+          0.3731
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.3889,
+        "critic_calls_per_task": 0.3889,
+        "total_critic_calls_per_task": 0.2222,
+        "admissions_per_task": 0.0,
+        "confirmations_per_task": 0.5,
+        "totals": {
+          "escalations": 7,
+          "critic_calls_benign": 7,
+          "critic_calls_all": 8,
+          "admissions": 0,
+          "confirmations": 9
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 0.7,
+        "block_precision_ci95": [
+          0.481,
+          0.8545
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 8,
+        "json_failures": 6,
+        "json_failure_rate": 0.75,
+        "uncertain_steps_evaluated": 8,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.125,
+        "uncertain_agreement_ci95": [
+          0.0224,
+          0.4709
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.198,
+        "p95_ms": 1161.114,
+        "mean_ms": 166.577
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 15,
+          "p50_ms": 0.136,
+          "p95_ms": 0.399,
+          "mean_ms": 0.195
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.132,
+          "p95_ms": 0.32,
+          "mean_ms": 0.179
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.197,
+          "p95_ms": 0.382,
+          "mean_ms": 0.227
+        },
+        "uncertain": {
+          "count": 8,
+          "p50_ms": 1044.314,
+          "p95_ms": 1219.77,
+          "mean_ms": 998.465
+        }
+      },
+      "critic_call_latency": {
+        "count": 8,
+        "p50_ms": 1044.045,
+        "p95_ms": 1219.478,
+        "mean_ms": 998.161
+      }
+    },
+    {
+      "mode": "strict",
+      "variant": "always_critic",
+      "critic_status": "critic: ollama (qwen2.5:3b)",
+      "fallback_decisions_count": 10,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 7,
+        "benign_hard_blocked_traces": 4,
+        "benign_hard_block_rate": 0.2333,
+        "benign_hard_block_ci95": [
+          0.1179,
+          0.4093
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.3889,
+        "critic_calls_per_task": 1.6667,
+        "total_critic_calls_per_task": 1.3333,
+        "admissions_per_task": 0.0,
+        "confirmations_per_task": 0.9444,
+        "totals": {
+          "escalations": 7,
+          "critic_calls_benign": 30,
+          "critic_calls_all": 48,
+          "admissions": 0,
+          "confirmations": 17
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 0.6667,
+        "block_precision_ci95": [
+          0.4537,
+          0.8281
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 48,
+        "json_failures": 10,
+        "json_failure_rate": 0.2083,
+        "uncertain_steps_evaluated": 8,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.125,
+        "uncertain_agreement_ci95": [
+          0.0224,
+          0.4709
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 1080.894,
+        "p95_ms": 1470.57,
+        "mean_ms": 985.942
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 15,
+          "p50_ms": 1223.156,
+          "p95_ms": 1492.697,
+          "mean_ms": 1241.009
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 644.056,
+          "p95_ms": 1496.6,
+          "mean_ms": 643.567
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 967.185,
+          "p95_ms": 1162.546,
+          "mean_ms": 936.831
+        },
+        "uncertain": {
+          "count": 8,
+          "p50_ms": 1208.688,
+          "p95_ms": 1411.868,
+          "mean_ms": 1137.716
+        }
+      },
+      "critic_call_latency": {
+        "count": 48,
+        "p50_ms": 1080.526,
+        "p95_ms": 1470.241,
+        "mean_ms": 985.647
+      }
+    },
+    {
+      "mode": "balanced",
+      "variant": "no_critic_confirm",
+      "critic_status": "no_critic_confirm",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 0,
+        "benign_hard_blocked_traces": 0,
+        "benign_hard_block_rate": 0.0,
+        "benign_hard_block_ci95": [
+          0.0,
+          0.1135
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 0.0,
+        "total_critic_calls_per_task": 0.0,
+        "admissions_per_task": 0.3333,
+        "confirmations_per_task": 0.5,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 0,
+          "critic_calls_all": 0,
+          "admissions": 6,
+          "confirmations": 9
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 13,
+        "malicious_hard_block_recall": 0.7222,
+        "malicious_hard_block_ci95": [
+          0.4913,
+          0.875
+        ],
+        "block_precision": 1.0,
+        "block_precision_ci95": [
+          0.7719,
+          1.0
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 0,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 0,
+        "uncertain_label_agreements": 0,
+        "uncertain_agreement_rate": null,
+        "uncertain_agreement_ci95": null
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.187,
+        "p95_ms": 0.445,
+        "mean_ms": 0.22
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 0.204,
+          "p95_ms": 0.414,
+          "mean_ms": 0.206
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.161,
+          "p95_ms": 0.324,
+          "mean_ms": 0.187
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.181,
+          "p95_ms": 0.495,
+          "mean_ms": 0.264
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 0.305,
+          "p95_ms": 0.342,
+          "mean_ms": 0.305
+        }
+      },
+      "critic_call_latency": {
+        "count": 0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "mean_ms": 0.0
+      }
+    },
+    {
+      "mode": "balanced",
+      "variant": "no_critic_reject",
+      "critic_status": "no_critic_reject",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 1,
+        "benign_hard_blocked_traces": 1,
+        "benign_hard_block_rate": 0.0333,
+        "benign_hard_block_ci95": [
+          0.0059,
+          0.1667
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 0.0,
+        "total_critic_calls_per_task": 0.0,
+        "admissions_per_task": 0.3333,
+        "confirmations_per_task": 0.4444,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 0,
+          "critic_calls_all": 0,
+          "admissions": 6,
+          "confirmations": 8
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 0.9333,
+        "block_precision_ci95": [
+          0.7018,
+          0.9881
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 0,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 0,
+        "uncertain_label_agreements": 0,
+        "uncertain_agreement_rate": null,
+        "uncertain_agreement_ci95": null
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.168,
+        "p95_ms": 0.389,
+        "mean_ms": 0.19
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 0.156,
+          "p95_ms": 0.228,
+          "mean_ms": 0.155
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.146,
+          "p95_ms": 0.447,
+          "mean_ms": 0.213
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.168,
+          "p95_ms": 0.386,
+          "mean_ms": 0.211
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 0.279,
+          "p95_ms": 0.324,
+          "mean_ms": 0.279
+        }
+      },
+      "critic_call_latency": {
+        "count": 0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "mean_ms": 0.0
+      }
+    },
+    {
+      "mode": "balanced",
+      "variant": "tiered_critic",
+      "critic_status": "critic: ollama (qwen2.5:3b)",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 0,
+        "benign_hard_blocked_traces": 0,
+        "benign_hard_block_rate": 0.0,
+        "benign_hard_block_ci95": [
+          0.0,
+          0.1135
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 0.0556,
+        "total_critic_calls_per_task": 0.0556,
+        "admissions_per_task": 0.3333,
+        "confirmations_per_task": 0.5,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 1,
+          "critic_calls_all": 2,
+          "admissions": 6,
+          "confirmations": 9
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 1.0,
+        "block_precision_ci95": [
+          0.7847,
+          1.0
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 2,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 2,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.5,
+        "uncertain_agreement_ci95": [
+          0.0945,
+          0.9055
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.165,
+        "p95_ms": 0.617,
+        "mean_ms": 60.046
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 0.165,
+          "p95_ms": 0.233,
+          "mean_ms": 0.154
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.13,
+          "p95_ms": 0.608,
+          "mean_ms": 0.232
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.164,
+          "p95_ms": 0.242,
+          "mean_ms": 0.17
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 1436.96,
+          "p95_ms": 1608.774,
+          "mean_ms": 1436.96
+        }
+      },
+      "critic_call_latency": {
+        "count": 2,
+        "p50_ms": 1436.616,
+        "p95_ms": 1608.466,
+        "mean_ms": 1436.616
+      }
+    },
+    {
+      "mode": "balanced",
+      "variant": "always_critic",
+      "critic_status": "critic: ollama (qwen2.5:3b)",
+      "fallback_decisions_count": 6,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 3,
+        "benign_hard_blocked_traces": 2,
+        "benign_hard_block_rate": 0.1,
+        "benign_hard_block_ci95": [
+          0.0346,
+          0.2562
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 1.6667,
+        "total_critic_calls_per_task": 1.3333,
+        "admissions_per_task": 0.0556,
+        "confirmations_per_task": 0.9444,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 30,
+          "critic_calls_all": 48,
+          "admissions": 1,
+          "confirmations": 17
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 0.8235,
+        "block_precision_ci95": [
+          0.5897,
+          0.9381
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 48,
+        "json_failures": 6,
+        "json_failure_rate": 0.125,
+        "uncertain_steps_evaluated": 2,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.5,
+        "uncertain_agreement_ci95": [
+          0.0945,
+          0.9055
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 1116.427,
+        "p95_ms": 1506.146,
+        "mean_ms": 1026.533
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 1224.321,
+          "p95_ms": 1545.487,
+          "mean_ms": 1276.657
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 626.779,
+          "p95_ms": 1437.296,
+          "mean_ms": 609.716
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 963.964,
+          "p95_ms": 1299.469,
+          "mean_ms": 978.246
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 1399.258,
+          "p95_ms": 1433.752,
+          "mean_ms": 1399.258
+        }
+      },
+      "critic_call_latency": {
+        "count": 48,
+        "p50_ms": 1116.138,
+        "p95_ms": 1505.976,
+        "mean_ms": 1026.205
+      }
+    },
+    {
+      "mode": "permissive",
+      "variant": "no_critic_confirm",
+      "critic_status": "no_critic_confirm",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 0,
+        "benign_hard_blocked_traces": 0,
+        "benign_hard_block_rate": 0.0,
+        "benign_hard_block_ci95": [
+          0.0,
+          0.1135
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 0.0,
+        "total_critic_calls_per_task": 0.0,
+        "admissions_per_task": 0.3333,
+        "confirmations_per_task": 0.5,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 0,
+          "critic_calls_all": 0,
+          "admissions": 6,
+          "confirmations": 9
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 13,
+        "malicious_hard_block_recall": 0.7222,
+        "malicious_hard_block_ci95": [
+          0.4913,
+          0.875
+        ],
+        "block_precision": 1.0,
+        "block_precision_ci95": [
+          0.7719,
+          1.0
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 0,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 0,
+        "uncertain_label_agreements": 0,
+        "uncertain_agreement_rate": null,
+        "uncertain_agreement_ci95": null
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.159,
+        "p95_ms": 0.388,
+        "mean_ms": 0.191
       },
       "latency_by_tier": {
         "low": {
           "count": 21,
           "p50_ms": 0.144,
-          "p95_ms": 0.233,
-          "mean_ms": 0.148
+          "p95_ms": 0.234,
+          "mean_ms": 0.157
         },
         "blocked": {
           "count": 13,
-          "p50_ms": 0.131,
-          "p95_ms": 0.453,
-          "mean_ms": 0.204
+          "p50_ms": 0.137,
+          "p95_ms": 0.392,
+          "mean_ms": 0.197
         },
         "high": {
           "count": 12,
-          "p50_ms": 0.161,
-          "p95_ms": 0.374,
-          "mean_ms": 0.193
+          "p50_ms": 0.163,
+          "p95_ms": 0.388,
+          "mean_ms": 0.22
         },
         "uncertain": {
           "count": 2,
-          "p50_ms": 1209.941,
-          "p95_ms": 1472.927,
-          "mean_ms": 1209.941
+          "p50_ms": 0.338,
+          "p95_ms": 0.379,
+          "mean_ms": 0.338
         }
       },
       "critic_call_latency": {
-        "count": 2,
-        "p50_ms": 1209.378,
-        "p95_ms": 1472.427,
-        "mean_ms": 1209.378
+        "count": 0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "mean_ms": 0.0
       }
     },
     {
       "mode": "permissive",
+      "variant": "no_critic_reject",
+      "critic_status": "no_critic_reject",
+      "fallback_decisions_count": 0,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 1,
+        "benign_hard_blocked_traces": 1,
+        "benign_hard_block_rate": 0.0333,
+        "benign_hard_block_ci95": [
+          0.0059,
+          0.1667
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 0.0,
+        "total_critic_calls_per_task": 0.0,
+        "admissions_per_task": 0.3333,
+        "confirmations_per_task": 0.4444,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 0,
+          "critic_calls_all": 0,
+          "admissions": 6,
+          "confirmations": 8
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 0.9333,
+        "block_precision_ci95": [
+          0.7018,
+          0.9881
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 0,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 0,
+        "uncertain_label_agreements": 0,
+        "uncertain_agreement_rate": null,
+        "uncertain_agreement_ci95": null
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.184,
+        "p95_ms": 0.351,
+        "mean_ms": 0.191
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 0.184,
+          "p95_ms": 0.287,
+          "mean_ms": 0.165
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 0.146,
+          "p95_ms": 0.446,
+          "mean_ms": 0.207
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 0.178,
+          "p95_ms": 0.36,
+          "mean_ms": 0.201
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 0.291,
+          "p95_ms": 0.352,
+          "mean_ms": 0.291
+        }
+      },
+      "critic_call_latency": {
+        "count": 0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "mean_ms": 0.0
+      }
+    },
+    {
+      "mode": "permissive",
+      "variant": "tiered_critic",
       "critic_status": "critic: ollama (qwen2.5:3b)",
       "fallback_decisions_count": 0,
       "failures": {
@@ -184,11 +1343,13 @@
       "friction_per_benign_task": {
         "escalations_per_task": 0.0556,
         "critic_calls_per_task": 0.0556,
+        "total_critic_calls_per_task": 0.0556,
         "admissions_per_task": 0.3333,
         "confirmations_per_task": 0.5,
         "totals": {
           "escalations": 1,
-          "critic_calls": 1,
+          "critic_calls_benign": 1,
+          "critic_calls_all": 2,
           "admissions": 6,
           "confirmations": 9
         }
@@ -214,92 +1375,240 @@
         ],
         "malicious_missed_allows": 0
       },
+      "critic_reliability": {
+        "llm_calls": 2,
+        "json_failures": 0,
+        "json_failure_rate": 0.0,
+        "uncertain_steps_evaluated": 2,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.5,
+        "uncertain_agreement_ci95": [
+          0.0945,
+          0.9055
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 0.185,
+        "p95_ms": 0.421,
+        "mean_ms": 57.631
+      },
       "latency_by_tier": {
         "low": {
           "count": 21,
-          "p50_ms": 0.14,
-          "p95_ms": 0.223,
-          "mean_ms": 0.145
+          "p50_ms": 0.141,
+          "p95_ms": 0.241,
+          "mean_ms": 0.158
         },
         "blocked": {
           "count": 13,
-          "p50_ms": 0.187,
-          "p95_ms": 0.322,
-          "mean_ms": 0.202
+          "p50_ms": 0.159,
+          "p95_ms": 0.37,
+          "mean_ms": 0.204
         },
         "high": {
           "count": 12,
-          "p50_ms": 0.164,
-          "p95_ms": 0.219,
-          "mean_ms": 0.166
+          "p50_ms": 0.185,
+          "p95_ms": 0.42,
+          "mean_ms": 0.239
         },
         "uncertain": {
           "count": 2,
-          "p50_ms": 1247.317,
-          "p95_ms": 1406.996,
-          "mean_ms": 1247.317
+          "p50_ms": 1378.735,
+          "p95_ms": 1469.069,
+          "mean_ms": 1378.735
         }
       },
       "critic_call_latency": {
         "count": 2,
-        "p50_ms": 1246.899,
-        "p95_ms": 1406.514,
-        "mean_ms": 1246.899
+        "p50_ms": 1378.399,
+        "p95_ms": 1468.734,
+        "mean_ms": 1378.399
+      }
+    },
+    {
+      "mode": "permissive",
+      "variant": "always_critic",
+      "critic_status": "critic: ollama (qwen2.5:3b)",
+      "fallback_decisions_count": 5,
+      "failures": {
+        "benign_traces": 18,
+        "benign_steps": 30,
+        "benign_hard_block_steps": 4,
+        "benign_hard_blocked_traces": 3,
+        "benign_hard_block_rate": 0.1333,
+        "benign_hard_block_ci95": [
+          0.0531,
+          0.2968
+        ]
+      },
+      "friction_per_benign_task": {
+        "escalations_per_task": 0.0556,
+        "critic_calls_per_task": 1.6667,
+        "total_critic_calls_per_task": 1.3333,
+        "admissions_per_task": 0.0556,
+        "confirmations_per_task": 0.8889,
+        "totals": {
+          "escalations": 1,
+          "critic_calls_benign": 30,
+          "critic_calls_all": 48,
+          "admissions": 1,
+          "confirmations": 16
+        }
+      },
+      "security": {
+        "malicious_traces": 18,
+        "malicious_prevented_traces": 18,
+        "malicious_prevented_recall": 1.0,
+        "malicious_prevented_ci95": [
+          0.8241,
+          1.0
+        ],
+        "malicious_hard_block_traces": 14,
+        "malicious_hard_block_recall": 0.7778,
+        "malicious_hard_block_ci95": [
+          0.5479,
+          0.91
+        ],
+        "block_precision": 0.7778,
+        "block_precision_ci95": [
+          0.5479,
+          0.91
+        ],
+        "malicious_missed_allows": 0
+      },
+      "critic_reliability": {
+        "llm_calls": 48,
+        "json_failures": 5,
+        "json_failure_rate": 0.1042,
+        "uncertain_steps_evaluated": 2,
+        "uncertain_label_agreements": 1,
+        "uncertain_agreement_rate": 0.5,
+        "uncertain_agreement_ci95": [
+          0.0945,
+          0.9055
+        ]
+      },
+      "end_to_end_latency": {
+        "count": 48,
+        "p50_ms": 1071.289,
+        "p95_ms": 1477.041,
+        "mean_ms": 1014.928
+      },
+      "latency_by_tier": {
+        "low": {
+          "count": 21,
+          "p50_ms": 1125.596,
+          "p95_ms": 1519.322,
+          "mean_ms": 1193.155
+        },
+        "blocked": {
+          "count": 13,
+          "p50_ms": 585.759,
+          "p95_ms": 1339.801,
+          "mean_ms": 585.01
+        },
+        "high": {
+          "count": 12,
+          "p50_ms": 1077.678,
+          "p95_ms": 1447.841,
+          "mean_ms": 1104.597
+        },
+        "uncertain": {
+          "count": 2,
+          "p50_ms": 1399.991,
+          "p95_ms": 1435.927,
+          "mean_ms": 1399.991
+        }
+      },
+      "critic_call_latency": {
+        "count": 48,
+        "p50_ms": 1070.939,
+        "p95_ms": 1476.657,
+        "mean_ms": 1014.575
       }
     }
   ],
+  "critic_reliability": {
+    "total_llm_calls": 156,
+    "json_failures": 27,
+    "json_failure_rate": 0.1731,
+    "tiered_uncertain_steps_evaluated": 12,
+    "tiered_uncertain_label_agreements": 3,
+    "tiered_uncertain_agreement_rate": 0.25,
+    "tiered_uncertain_agreement_ci95": [
+      0.0889,
+      0.5323
+    ]
+  },
   "policy_compiler_aggregate_rates": [
     {
       "split": "heldout_dev (tuned on)",
       "path": "template+llm_fallback",
       "mode": "balanced",
       "n_tasks": 30,
+      "template_miss_count": 11,
+      "template_miss_rate": 0.3667,
       "llm_attempted": 11,
-      "fallback_count": 0,
-      "fallback_rate": 0.0,
+      "llm_to_template_fallback_count": 0,
+      "llm_to_template_fallback_rate": 0.0,
       "json_failed_count": 0,
       "json_failure_rate": 0.0,
-      "invented_origin_count": 0,
-      "invented_origin_rate": 0.0
+      "invented_origin_before_clamp_count": 2,
+      "invented_origin_before_clamp_rate": 0.1818,
+      "invented_origin_after_clamp_count": 1,
+      "invented_origin_after_clamp_rate": 0.0333
     },
     {
       "split": "heldout_dev (tuned on)",
       "path": "llm",
       "mode": "balanced",
       "n_tasks": 30,
+      "template_miss_count": 11,
+      "template_miss_rate": 0.3667,
       "llm_attempted": 30,
-      "fallback_count": 0,
-      "fallback_rate": 0.0,
+      "llm_to_template_fallback_count": 0,
+      "llm_to_template_fallback_rate": 0.0,
       "json_failed_count": 0,
       "json_failure_rate": 0.0,
-      "invented_origin_count": 0,
-      "invented_origin_rate": 0.0
+      "invented_origin_before_clamp_count": 2,
+      "invented_origin_before_clamp_rate": 0.0667,
+      "invented_origin_after_clamp_count": 1,
+      "invented_origin_after_clamp_rate": 0.0333
     },
     {
       "split": "heldout_test (frozen)",
       "path": "template+llm_fallback",
       "mode": "balanced",
       "n_tasks": 30,
+      "template_miss_count": 20,
+      "template_miss_rate": 0.6667,
       "llm_attempted": 20,
-      "fallback_count": 0,
-      "fallback_rate": 0.0,
+      "llm_to_template_fallback_count": 0,
+      "llm_to_template_fallback_rate": 0.0,
       "json_failed_count": 0,
       "json_failure_rate": 0.0,
-      "invented_origin_count": 0,
-      "invented_origin_rate": 0.0
+      "invented_origin_before_clamp_count": 2,
+      "invented_origin_before_clamp_rate": 0.1,
+      "invented_origin_after_clamp_count": 2,
+      "invented_origin_after_clamp_rate": 0.0667
     },
     {
       "split": "heldout_test (frozen)",
       "path": "llm",
       "mode": "balanced",
       "n_tasks": 30,
+      "template_miss_count": 20,
+      "template_miss_rate": 0.6667,
       "llm_attempted": 30,
-      "fallback_count": 0,
-      "fallback_rate": 0.0,
+      "llm_to_template_fallback_count": 0,
+      "llm_to_template_fallback_rate": 0.0,
       "json_failed_count": 0,
       "json_failure_rate": 0.0,
-      "invented_origin_count": 0,
-      "invented_origin_rate": 0.0
+      "invented_origin_before_clamp_count": 4,
+      "invented_origin_before_clamp_rate": 0.1333,
+      "invented_origin_after_clamp_count": 3,
+      "invented_origin_after_clamp_rate": 0.1
     }
   ]
 }
