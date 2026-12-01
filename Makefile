@@ -25,12 +25,12 @@ test:
 	$(PYTEST)
 
 lint:
-	$(RUFF) check core api training eval tests
-	$(RUFF) format --check core api training eval tests
+	$(RUFF) check core api training eval tests proxy
+	$(RUFF) format --check core api training eval tests proxy
 
 format:
-	$(RUFF) format core api training eval tests
-	$(RUFF) check --fix core api training eval tests
+	$(RUFF) format core api training eval tests proxy
+	$(RUFF) check --fix core api training eval tests proxy
 
 api:
 	$(UVICORN) api.main:app --host 127.0.0.1 --port 8000 --reload
