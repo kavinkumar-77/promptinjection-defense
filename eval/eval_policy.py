@@ -28,6 +28,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 
+from core.llm_env import ollama_host
 from core.policy.clamp import ALWAYS_CONFIRM_ACTIONS
 from core.policy.compiler import PolicyCompiler
 from core.policy.origins import origin_matches
@@ -39,7 +40,7 @@ def _detect_ollama_or_api() -> tuple[bool, str]:
     """Check whether local Ollama or GEMINI_API_KEY is available for live LLM compilation."""
     if os.environ.get("GEMINI_API_KEY"):
         return True, "gemini_api"
-    ollama_url = os.environ.get("AGENTGUARD_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    ollama_url = ollama_host()
     try:
         with httpx.Client(timeout=1.5) as client:
             resp = client.get(f"{ollama_url}/api/tags")

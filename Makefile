@@ -1,4 +1,4 @@
-.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate eval-agent commit sync-github
+.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate eval-agent check-env commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -20,6 +20,7 @@ help:
 	@echo "  make eval-gate        Evaluate ActionGate across unit-level traces and risk tiers"
 	@echo "  make commit           Run tests + lint, then commit & push (MSG='...')"
 	@echo "  make sync-github      Push all commits to GitHub remote 'origin'"
+	@echo "  make check-env        Detect Ollama (11434/11435), pull models, print OLLAMA_HOST"
 
 test:
 	$(PYTEST)
@@ -64,3 +65,6 @@ commit:
 
 sync-github:
 	git push -u origin main
+
+check-env:
+	bash scripts/check_env.sh

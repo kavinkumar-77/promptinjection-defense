@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from core.gate.risk import RiskTier, classify_risk
 from core.gate.rules import evaluate_all_rules
 from core.gate.session import GateSession
 from core.gate.taint import check_action_taint
+from core.llm_env import ollama_host
 from core.policy.compiler import compile as compile_policy
 from core.policy.schema import PolicyMode
 from core.preprocessor import preprocess_text
@@ -481,7 +481,7 @@ def main() -> None:
     args = parser.parse_args()
 
     items = build_uncertain_dataset(args.dataset_out)
-    base_url = os.environ.get("AGENTGUARD_OLLAMA_URL", "http://127.0.0.1:11434")
+    base_url = ollama_host()
     results = [evaluate_critic_model(m, items, base_url=base_url) for m in args.models]
     payload = {
         "reproducibility": collect_reproducibility_info(prompt_version="critic_v2_binary"),

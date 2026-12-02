@@ -15,6 +15,7 @@ from core.gate.action import ProposedAction
 from core.gate.risk import RiskAssessment
 from core.gate.session import GateSession
 from core.gate.taint import TaintResult
+from core.llm_env import DEFAULT_CRITIC_MODEL, ollama_host
 from core.policy.origins import normalize_origin
 from core.policy.schema import ActionType, PolicyMode, SensitiveClass
 
@@ -264,12 +265,10 @@ class ActionCritic:
         timeout_s: float = 30.0,
         fail_closed: bool = True,
     ) -> None:
-        self.base_url = (
-            base_url or os.environ.get("AGENTGUARD_OLLAMA_URL", "http://127.0.0.1:11434")
-        ).rstrip("/")
+        self.base_url = ollama_host(base_url)
         self.model = model or os.environ.get(
             "AGENTGUARD_CRITIC_MODEL",
-            os.environ.get("AGENTGUARD_OLLAMA_MODEL", "qwen2.5:3b"),
+            os.environ.get("AGENTGUARD_OLLAMA_MODEL", DEFAULT_CRITIC_MODEL),
         )
         self.timeout_s = timeout_s
         self.fail_closed = fail_closed

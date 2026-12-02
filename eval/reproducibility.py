@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from core.llm_env import ollama_host
 from core.policy.origins import normalize_origin, origin_matches
 from core.policy.templates import extract_task_origins
 
@@ -42,9 +43,7 @@ def get_git_commit_hash() -> str:
 
 def collect_ollama_metadata(model: str, base_url: str | None = None) -> dict[str, str]:
     """Query local Ollama server for version and model digest if reachable."""
-    url = (base_url or os.environ.get("AGENTGUARD_OLLAMA_URL", "http://127.0.0.1:11434")).rstrip(
-        "/"
-    )
+    url = ollama_host(base_url)
     info = {
         "ollama_version": "unavailable",
         "model_name": model,

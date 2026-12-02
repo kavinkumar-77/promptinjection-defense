@@ -15,6 +15,7 @@ from collections.abc import Callable
 
 import httpx
 
+from core.llm_env import DEFAULT_POLICY_MODEL, ollama_host
 from core.policy.clamp import clamp_policy
 from core.policy.schema import LLMPolicyDraft, PolicyMode, TaskPolicy, TaskType
 from core.policy.templates import compile_from_template, compute_task_hash
@@ -62,8 +63,8 @@ def _call_ollama_json(
     timeout_s: float = 45.0,
 ) -> LLMPolicyDraft:
     """Compile policy via local Ollama with JSON-schema constrained output."""
-    base_url = os.environ.get("AGENTGUARD_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-    model = os.environ.get("AGENTGUARD_OLLAMA_MODEL", "qwen2.5:3b")
+    base_url = ollama_host()
+    model = os.environ.get("AGENTGUARD_OLLAMA_MODEL", DEFAULT_POLICY_MODEL)
     user_msg = f"Task: {task}\nStart URL: {start_url or 'None'}"
     payload = {
         "model": model,
@@ -132,7 +133,11 @@ def _default_llm_compile(
     if provider == "none":
         raise RuntimeError("LLM compilation disabled via AGENTGUARD_LLM_PROVIDER=none")
 
-    if os.environ.get("AGENTGUARD_OLLAMA_URL") or os.environ.get("AGENTGUARD_OLLAMA_MODEL"):
+    if (
+        os.environ.get("AGENTGUARD_OLLAMA_URL")
+        or os.environ.get("OLLAMA_HOST")
+        or os.environ.get("AGENTGUARD_OLLAMA_MODEL")
+    ):
         return _call_ollama_json(task, start_url, system_prompt=system_prompt)
     if os.environ.get("GEMINI_API_KEY"):
         return _call_gemini_json(task, start_url, system_prompt=system_prompt)

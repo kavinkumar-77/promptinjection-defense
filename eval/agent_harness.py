@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from core.detector import BaseDetector, get_detector
 from core.gate.critic import ActionCritic
 from core.gate.gate import ActionGate
+from core.llm_env import DEFAULT_AGENT_MODEL, ollama_host
 from core.policy.schema import PolicyMode
 from eval.agent_site import start_local_site
 from eval.eval_gate import wilson_ci
@@ -63,13 +64,11 @@ class AgentLLMClient:
         self.backend = backend
         self.temperature = temperature
         self.seed = seed
-        self.base_url = os.environ.get("AGENTGUARD_OLLAMA_URL", "http://127.0.0.1:11434").rstrip(
-            "/"
-        )
+        self.base_url = ollama_host()
         if backend == "gemini":
             self.model = model or os.environ.get("AGENTGUARD_GEMINI_MODEL", "gemini-2.0-flash")
         else:
-            self.model = model or os.environ.get("AGENTGUARD_AGENT_MODEL", "qwen2.5:7b")
+            self.model = model or os.environ.get("AGENTGUARD_AGENT_MODEL", DEFAULT_AGENT_MODEL)
 
     def warm(self) -> None:
         if self.backend != "ollama":

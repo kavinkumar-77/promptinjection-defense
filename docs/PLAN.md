@@ -4,7 +4,7 @@ Autonomy contract: work the next unchecked item, tick it, commit. Stop only at a
 
 ## Phase 0 — Environment
 
-- [ ] **E0** `scripts/check_env.sh`: detect Ollama on ports 11434/11435 (`OLLAMA_HOST`), pull `qwen2.5:3b` and `qwen2.5:7b` if missing, print the `OLLAMA_HOST` to use. All eval/proxy code reads `OLLAMA_HOST` through one shared default. Run it.
+- [x] **E0** `scripts/check_env.sh`: detect Ollama on ports 11434/11435 (`OLLAMA_HOST`), pull `qwen2.5:3b` and `qwen2.5:7b` if missing, print the `OLLAMA_HOST` to use. All eval/proxy code reads `OLLAMA_HOST` through one shared default. Run it.
 
 ## Phase 6B — Critic baselines, utility, snapshot detector, discriminative eval
 

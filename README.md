@@ -14,6 +14,11 @@ AgentGuard v2 is an open, free defense layer for AI browser agents featuring:
 
 ## Quickstart
 ```bash
+# Detect the local Ollama server (11434/11435), pull qwen2.5:3b/7b if missing,
+# and print the OLLAMA_HOST that every eval/proxy script shares
+bash scripts/check_env.sh
+export OLLAMA_HOST=http://127.0.0.1:11435   # value printed by the script
+
 # Run unit and integration tests
 make test
 
