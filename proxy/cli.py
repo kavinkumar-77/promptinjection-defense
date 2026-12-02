@@ -7,6 +7,7 @@ import asyncio
 import json
 import sys
 
+from core.detector import get_detector
 from core.policy.compiler import compile as compile_policy
 from core.policy.schema import PolicyMode
 from proxy.config import ProxyConfig
@@ -97,8 +98,10 @@ def main(argv: list[str] | None = None) -> None:
         prefer_llm=config.prefer_llm_policy,
         mode=config.mode,
     )
-    # Print compiled policy to stderr ONLY (stdout is reserved for MCP stdio JSON-RPC)
+    # Print compiled policy & active detector backend to stderr ONLY (stdout is MCP stdio JSON-RPC)
+    active_detector = get_detector()
     print("=== AgentGuard Compiled Task Policy (Out-of-Band) ===", file=sys.stderr)
+    print(f"Active detector backend: {active_detector.name}", file=sys.stderr)
     print(json.dumps(policy.model_dump(mode="json"), indent=2), file=sys.stderr)
     print("=====================================================", file=sys.stderr)
 

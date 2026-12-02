@@ -78,6 +78,10 @@ class AgentGuardProxy:
 
     async def discover_downstream_tools(self, downstream: DownstreamProtocol) -> list[types.Tool]:
         """Dynamically list downstream tools and warn on stderr for any unmapped tool."""
+        print(
+            f"[AgentGuard Proxy] Active detector backend: {self.detector.name}",
+            file=sys.stderr,
+        )
         res = await downstream.list_tools()
         self.cached_tools = list(res.tools)
         self.unmapped_tools = find_unmapped_tools([t.name for t in self.cached_tools])

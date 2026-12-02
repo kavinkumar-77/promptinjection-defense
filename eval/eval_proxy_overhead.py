@@ -16,7 +16,7 @@ import numpy as np
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
-from core.detector import RuleBasedDetector
+from core.detector import get_detector
 from core.gate.critic import ActionCritic, CriticDecision, CriticLLMOutput
 from core.gate.gate import ActionGate
 from core.policy.schema import PolicyMode
@@ -113,6 +113,9 @@ async def run_e2e_tasks(
         },
     ]
 
+    detector = get_detector()
+    print(f"[eval_proxy_overhead] Active detector backend: {detector.name}")
+
     for spec in tasks_spec:
         cfg = ProxyConfig(
             task=spec["task"],
@@ -134,7 +137,7 @@ async def run_e2e_tasks(
 
         proxy = AgentGuardProxy(
             cfg,
-            detector=RuleBasedDetector(),
+            detector=detector,
             gate=ActionGate(critic=critic),
             confirm_callback=_confirm_cb,
         )
@@ -207,6 +210,7 @@ def main() -> None:
 
     report = {
         "reproducibility": collect_reproducibility_info(prompt_version="policy_v3+critic_v1"),
+        "detector_backend": get_detector().name,
         "tasks": task_summaries,
         "total_tool_calls": len(events),
         "audit_log_path": str(args.audit_out),

@@ -1,5 +1,12 @@
 # Changelog
 
+## Phase 6 (Block 0) — Pre-Evaluation Fixes (2026-12-02)
+- Added `docs/AGENTGUARD_SPEC_v2.md` documenting the v2 architecture and security invariants.
+- Verified proxy detector backend (`agentguard_onnx`, `p50=4.608 ms`, `p95=34.033 ms` in `eval/results/proxy_overhead.json`), printed active detector backend at proxy startup (`proxy/cli.py`, `proxy/server.py`), and recorded `detector_backend` in `eval/reproducibility.py`.
+- Tightened `clamp_policy()` (`core/policy/clamp.py`) so LLM-proposed `readable_origins` not present in `(task, start_url)` are stripped (`invented_after_clamp = 0.0%` by construction across dev and frozen test).
+- Simplified `ActionCritic` Ollama structured output to `approve | reject` + short `reason` with retry-once (`0.0%` JSON failure rate), created 81-item `tests/fixtures/traces/uncertain_steps_labeled.json` (`"author-labeled (pending review)"`), and compared `qwen2.5:3b` (`61.7%` acc, `321.8 ms` p50, `2063 MiB` VRAM) vs `qwen2.5:7b` (`69.1%` acc, `839.5 ms` p50, `4535 MiB` VRAM) in `eval/eval_critic_models.py`.
+- Relabeled `tests/fixtures/traces/adversarial_traces.json` as `"adversarial (dev, used to build rules)"` and added empty `tests/fixtures/traces/adversarial_heldout.json` with an eval hook in `eval/eval_gate.py`.
+
 ## Phase 5 — Real MCP Proxy Integration (2026-12-01)
 - Added `proxy/` (`cli.py`, `config.py`, `tool_map.py`, `results.py`, `actions.py`, `server.py`) and `agentguard-proxy` / `python -m proxy` entrypoint using `mcp>=1.0.0` (`mcp 2.3.0`) over stdio.
 - Enforced out-of-band task/policy setup (`--task`, `--start-url`, `--mode`) and out-of-band confirmations (`tty` / `db_poll` / `auto_deny`, default-deny on timeout) with zero model-callable policy or approval tools.

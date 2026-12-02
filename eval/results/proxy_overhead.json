@@ -1,7 +1,8 @@
 {
   "reproducibility": {
-    "timestamp_utc": "2026-12-01T13:01:20.988258+00:00",
-    "git_commit": "133ba88",
+    "timestamp_utc": "2026-12-02T02:15:46.911061+00:00",
+    "git_commit": "07f8c22",
+    "detector_backend": "agentguard_onnx",
     "ollama_version": "0.40.19",
     "model_name": "qwen2.5:3b",
     "model_digest": "unavailable",
@@ -9,6 +10,7 @@
     "seed": null,
     "prompt_version": "policy_v3+critic_v1"
   },
+  "detector_backend": "agentguard_onnx",
   "tasks": [
     {
       "task_id": "e2e_docs_read",
@@ -31,21 +33,21 @@
   "latency_summary_ms": {
     "guard_fast_path": {
       "count": 10,
-      "p50_ms": 0.631,
-      "p95_ms": 1.742,
-      "mean_ms": 0.83
+      "p50_ms": 0.475,
+      "p95_ms": 0.837,
+      "mean_ms": 0.523
     },
     "guard_all": {
       "count": 11,
-      "p50_ms": 0.668,
-      "p95_ms": 3.856,
-      "mean_ms": 1.293
+      "p50_ms": 0.502,
+      "p95_ms": 3.398,
+      "mean_ms": 1.016
     },
     "detector_result_scan": {
       "count": 11,
-      "p50_ms": 0.503,
-      "p95_ms": 0.886,
-      "mean_ms": 0.549
+      "p50_ms": 4.608,
+      "p95_ms": 34.033,
+      "mean_ms": 9.715
     },
     "critic_calls": {
       "count": 1,
@@ -55,15 +57,15 @@
     },
     "confirmation_overhead": {
       "count": 1,
-      "p50_ms": 5.109,
-      "p95_ms": 5.109,
-      "mean_ms": 5.109
+      "p50_ms": 5.215,
+      "p95_ms": 5.215,
+      "mean_ms": 5.215
     },
     "downstream_playwright": {
       "count": 11,
-      "p50_ms": 27.948,
-      "p95_ms": 384.382,
-      "mean_ms": 114.446
+      "p50_ms": 28.79,
+      "p95_ms": 388.364,
+      "mean_ms": 115.178
     }
   }
 }

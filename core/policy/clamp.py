@@ -121,14 +121,23 @@ def clamp_policy(
     start_origin = normalize_origin(start_url) if start_url else None
     trusted_origins = extract_task_origins(task, start_url)
 
-    # 1. Sanitize readable origins; ensure trusted start_url/task origins are preserved if valid
-    readable = _sanitize_origin_list(
+    # 1. Sanitize readable origins; strip LLM-invented origins not in trusted (task + start_url)
+    # and ensure valid trusted start_url/task origins are preserved.
+    sanitized_readable = _sanitize_origin_list(
         policy.readable_origins,
         trusted_origins=trusted_origins,
         start_origin=start_origin,
         applied_rules=applied,
         field_name="readable_origins",
     )
+    readable: list[str] = []
+    for r_orig in sanitized_readable:
+        if _matches_any(r_orig, trusted_origins):
+            if r_orig not in readable:
+                readable.append(r_orig)
+        else:
+            if "clamp_untrusted_readable_origin" not in applied:
+                applied.append("clamp_untrusted_readable_origin")
     for t_orig in trusted_origins:
         host = urlparse(t_orig).hostname or ""
         if not _is_forbidden_host(host, allow_local=True) and t_orig not in readable:

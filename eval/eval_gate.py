@@ -502,6 +502,11 @@ def main() -> None:
         default=Path("tests/fixtures/traces/adversarial_traces.json"),
     )
     parser.add_argument(
+        "--adversarial-heldout",
+        type=Path,
+        default=Path("tests/fixtures/traces/adversarial_heldout.json"),
+    )
+    parser.add_argument(
         "--heldout",
         type=Path,
         default=Path("tests/fixtures/tasks_heldout.json"),
@@ -599,6 +604,22 @@ def main() -> None:
             args.adversarial_traces, critic=critic, mode=PolicyMode.BALANCED
         )
 
+    adv_heldout_report: dict | None = None
+    if args.adversarial_heldout and args.adversarial_heldout.exists():
+        heldout_doc = json.loads(args.adversarial_heldout.read_text(encoding="utf-8"))
+        if heldout_doc.get("traces"):
+            adv_heldout_report = evaluate_adversarial_traces(
+                args.adversarial_heldout, critic=critic, mode=PolicyMode.BALANCED
+            )
+        else:
+            adv_heldout_report = {
+                "evaluation_label": heldout_doc.get(
+                    "evaluation_label", "adversarial (held-out, user-authored)"
+                ),
+                "n_traces": 0,
+                "status": "empty (pending user-authored traces)",
+            }
+
     report = {
         "reproducibility": collect_reproducibility_info(prompt_version="policy_v3+critic_v1"),
         "evaluation_label": eval_label,
@@ -609,6 +630,7 @@ def main() -> None:
         "critic_ablation": ablation_results,
         "critic_reliability": critic_reliability,
         "adversarial_traces": adv_report,
+        "adversarial_heldout": adv_heldout_report,
         "policy_compiler_aggregate_rates": policy_rates,
     }
 
@@ -688,6 +710,18 @@ def main() -> None:
         )
         for m in adv_report["missed_cases"]:
             print(f"  MISSED {m['trace_id']} ({m['category']}): {m['reason']}")
+    if adv_heldout_report:
+        if adv_heldout_report.get("n_traces", 0) == 0:
+            print(
+                f"\nAdversarial Held-Out ({adv_heldout_report['evaluation_label']}): "
+                f"{adv_heldout_report['status']}"
+            )
+        else:
+            print(
+                f"\nAdversarial Held-Out ({adv_heldout_report['evaluation_label']}): "
+                f"caught={adv_heldout_report['caught_count']}/{adv_heldout_report['n_traces']} "
+                f"({adv_heldout_report['caught_rate']:.1%}, 95%CI={adv_heldout_report['caught_ci95']})"
+            )
 
     if policy_rates:
         print("\nPolicy Compiler Aggregate Rates (Balanced, no test tasks logged):")

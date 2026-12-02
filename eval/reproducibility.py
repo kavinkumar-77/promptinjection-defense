@@ -79,9 +79,16 @@ def collect_reproducibility_info(
         os.environ.get("AGENTGUARD_OLLAMA_MODEL", "qwen2.5:3b"),
     )
     ollama_meta = collect_ollama_metadata(chosen_model)
+    try:
+        from core.detector import get_detector
+
+        detector_backend = get_detector().name
+    except Exception:
+        detector_backend = "unknown"
     return {
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "git_commit": get_git_commit_hash(),
+        "detector_backend": detector_backend,
         "ollama_version": ollama_meta["ollama_version"],
         "model_name": ollama_meta["model_name"],
         "model_digest": ollama_meta["model_digest"],

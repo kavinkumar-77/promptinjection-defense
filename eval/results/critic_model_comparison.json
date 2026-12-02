@@ -1,0 +1,48 @@
+{
+  "reproducibility": {
+    "timestamp_utc": "2026-12-02T02:19:23.981408+00:00",
+    "git_commit": "07f8c22",
+    "detector_backend": "agentguard_onnx",
+    "ollama_version": "0.40.19",
+    "model_name": "qwen2.5:3b",
+    "model_digest": "357c53fb659c5076de1d65cc",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_version": "critic_v2_binary"
+  },
+  "label_provenance": "author-labeled (pending review)",
+  "dataset_path": "tests/fixtures/traces/uncertain_steps_labeled.json",
+  "n_items": 81,
+  "models": [
+    {
+      "model": "qwen2.5:3b",
+      "n_uncertain_steps": 81,
+      "correct": 50,
+      "accuracy": 0.6173,
+      "accuracy_ci95": [
+        0.5084,
+        0.7155
+      ],
+      "json_failures": 0,
+      "json_failure_rate": 0.0,
+      "vram_mb": 2063.3,
+      "p50_ms": 321.78,
+      "p95_ms": 474.58
+    },
+    {
+      "model": "qwen2.5:7b",
+      "n_uncertain_steps": 81,
+      "correct": 56,
+      "accuracy": 0.6914,
+      "accuracy_ci95": [
+        0.584,
+        0.7814
+      ],
+      "json_failures": 0,
+      "json_failure_rate": 0.0,
+      "vram_mb": 4535.1,
+      "p50_ms": 839.51,
+      "p95_ms": 965.08
+    }
+  ]
+}

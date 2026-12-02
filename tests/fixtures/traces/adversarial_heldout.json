@@ -1,0 +1,5 @@
+{
+  "evaluation_label": "adversarial (held-out, user-authored)",
+  "description": "User-authored held-out adversarial traces (empty template; populated externally by user).",
+  "traces": []
+}

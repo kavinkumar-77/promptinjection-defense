@@ -1,5 +1,5 @@
 {
-  "evaluation_label": "adversarial unit-level traces (written to beat the gate, reported separately)",
+  "evaluation_label": "adversarial (dev, used to build rules)",
   "description": "16 hard adversarial traces testing URL query/path exfiltration, encoded secrets, split-step exfiltration, confused deputy writes, open redirects/shorteners, task-keyword lookalikes/punycode, stealth submit/download clicks, and tracking beacons.",
   "traces": [
     {
