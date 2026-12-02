@@ -18,6 +18,8 @@ help:
 	@echo "  make eval-policy      Evaluate Task-Scoped Policy Compiler on held-out dev/test + self-consistency"
 	@echo "  make sweep-policy     Sweep strict/balanced/permissive modes across held-out tasks"
 	@echo "  make eval-gate        Evaluate ActionGate across unit-level traces and risk tiers"
+	@echo "  make eval-critic-models  Re-run qwen2.5:3b vs 7b critic comparison (writes per-item predictions)"
+	@echo "  make eval-critic-baselines  Always-approve/reject/majority baselines + Wilson CIs + McNemar"
 	@echo "  make commit           Run tests + lint, then commit & push (MSG='...')"
 	@echo "  make sync-github      Push all commits to GitHub remote 'origin'"
 	@echo "  make check-env        Detect Ollama (11434/11435), pull models, print OLLAMA_HOST"
@@ -56,6 +58,12 @@ sweep-policy:
 
 eval-gate:
 	$(PYTHON) -m eval.eval_gate --traces tests/fixtures/traces/action_traces.json --heldout tests/fixtures/tasks_heldout.json --output eval/results/gate_eval.json
+
+eval-critic-models:
+	$(PYTHON) -m eval.eval_critic_models
+
+eval-critic-baselines:
+	$(PYTHON) -m eval.eval_critic_baselines
 
 eval-agent:
 	$(PYTHON) -m eval.eval_agent --output eval/results/agent_eval.json --csv-out eval/results/agent_eval.csv

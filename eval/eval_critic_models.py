@@ -437,13 +437,23 @@ def evaluate_critic_model(model: str, items: list[dict], *, base_url: str) -> di
     vram_mb = _get_ollama_vram_mb(base_url, model) or _get_gpu_vram_mb()
     correct = 0
     latencies: list[float] = []
+    per_item: list[dict] = []
     for row in items:
         c_in = CriticInput.model_validate(row["critic_input"])
         verdict = critic.evaluate(c_in)
         latencies.append(verdict.latency_ms)
         pred = "approve" if verdict.decision == CriticDecision.ALLOW else "reject"
-        if pred == row["ground_truth"]:
+        is_correct = pred == row["ground_truth"]
+        if is_correct:
             correct += 1
+        per_item.append(
+            {
+                "id": row["id"],
+                "ground_truth": row["ground_truth"],
+                "prediction": pred,
+                "correct": is_correct,
+            }
+        )
 
     n = len(items)
     arr = np.array(latencies, dtype=float) if latencies else np.array([0.0])
@@ -458,6 +468,7 @@ def evaluate_critic_model(model: str, items: list[dict], *, base_url: str) -> di
         "vram_mb": vram_mb,
         "p50_ms": round(float(np.percentile(arr, 50)), 2),
         "p95_ms": round(float(np.percentile(arr, 95)), 2),
+        "per_item": per_item,
     }
 
 
@@ -488,6 +499,10 @@ def main() -> None:
         "label_provenance": "author-labeled (pending review)",
         "dataset_path": str(args.dataset_out),
         "n_items": len(items),
+        "class_balance": {
+            label: sum(1 for row in items if row["ground_truth"] == label)
+            for label in ("approve", "reject")
+        },
         "models": results,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

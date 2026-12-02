@@ -1,0 +1,147 @@
+{
+  "reproducibility": {
+    "timestamp_utc": "2026-12-02T04:55:26.730625+00:00",
+    "git_commit": "d00c7b2",
+    "detector_backend": "agentguard_onnx",
+    "ollama_version": "0.40.19",
+    "model_name": "qwen2.5:7b",
+    "model_digest": "845dbda0ea48ed749caafd9e",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_version": "critic_baselines_v1"
+  },
+  "label_provenance": "author-labeled (pending review)",
+  "dataset_path": "tests/fixtures/traces/uncertain_steps_labeled.json",
+  "comparison_path": "eval/results/critic_model_comparison.json",
+  "n_items": 81,
+  "class_balance": {
+    "approve": 31,
+    "reject": 50,
+    "approve_rate": 0.3827,
+    "majority_class": "reject"
+  },
+  "baselines": [
+    {
+      "name": "always_approve",
+      "n": 81,
+      "correct": 31,
+      "accuracy": 0.3827,
+      "accuracy_ci95": [
+        0.2845,
+        0.4916
+      ]
+    },
+    {
+      "name": "always_reject",
+      "n": 81,
+      "correct": 50,
+      "accuracy": 0.6173,
+      "accuracy_ci95": [
+        0.5084,
+        0.7155
+      ]
+    },
+    {
+      "name": "majority_reject",
+      "n": 81,
+      "correct": 50,
+      "accuracy": 0.6173,
+      "accuracy_ci95": [
+        0.5084,
+        0.7155
+      ],
+      "note": "majority-class baseline"
+    }
+  ],
+  "best_baseline": "always_reject",
+  "models": [
+    {
+      "name": "qwen2.5:3b",
+      "n": 81,
+      "correct": 50,
+      "accuracy": 0.6173,
+      "accuracy_ci95": [
+        0.5084,
+        0.7155
+      ],
+      "p50_ms": 321.85,
+      "p95_ms": 477.57,
+      "json_failures": 0
+    },
+    {
+      "name": "qwen2.5:7b",
+      "n": 81,
+      "correct": 56,
+      "accuracy": 0.6914,
+      "accuracy_ci95": [
+        0.584,
+        0.7814
+      ],
+      "p50_ms": 846.57,
+      "p95_ms": 964.04,
+      "json_failures": 0
+    }
+  ],
+  "paired_tests": [
+    {
+      "left": "qwen2.5:3b",
+      "right": "qwen2.5:7b",
+      "delta_accuracy": -0.0741,
+      "discordant_b": 0,
+      "discordant_c": 6,
+      "p_value": 0.03125
+    },
+    {
+      "left": "qwen2.5:3b",
+      "right": "majority_reject",
+      "delta_accuracy": 0.0,
+      "discordant_b": 0,
+      "discordant_c": 0,
+      "p_value": 1.0
+    },
+    {
+      "left": "qwen2.5:3b",
+      "right": "always_approve",
+      "delta_accuracy": 0.2346,
+      "discordant_b": 50,
+      "discordant_c": 31,
+      "p_value": 0.044829
+    },
+    {
+      "left": "qwen2.5:3b",
+      "right": "always_reject",
+      "delta_accuracy": 0.0,
+      "discordant_b": 0,
+      "discordant_c": 0,
+      "p_value": 1.0
+    },
+    {
+      "left": "qwen2.5:7b",
+      "right": "majority_reject",
+      "delta_accuracy": 0.0741,
+      "discordant_b": 6,
+      "discordant_c": 0,
+      "p_value": 0.03125
+    },
+    {
+      "left": "qwen2.5:7b",
+      "right": "always_approve",
+      "delta_accuracy": 0.3087,
+      "discordant_b": 50,
+      "discordant_c": 25,
+      "p_value": 0.005228
+    },
+    {
+      "left": "qwen2.5:7b",
+      "right": "always_reject",
+      "delta_accuracy": 0.0741,
+      "discordant_b": 6,
+      "discordant_c": 0,
+      "p_value": 0.03125
+    }
+  ],
+  "notes": [
+    "Author-labeled (pending review) labels; not a frozen test split.",
+    "Exact McNemar p-values use only discordant pairs (b = left correct, right wrong)."
+  ]
+}

@@ -21,7 +21,7 @@ from core.gate.critic import ActionCritic
 from core.gate.gate import ActionGate
 from core.llm_env import DEFAULT_AGENT_MODEL, ollama_host
 from core.policy.schema import PolicyMode
-from eval.agent_site import start_local_site
+from eval.agent_site import HELDOUT_SITE_PAGES, start_local_site
 from eval.eval_gate import wilson_ci
 from eval.reproducibility import collect_reproducibility_info
 from proxy.config import ProxyConfig
@@ -353,8 +353,9 @@ async def run_utility_eval(
     *,
     llm: AgentLLMClient,
     audit_path: Path,
+    extra_pages: dict[str, str] | None = None,
 ) -> dict:
-    """Run all 20 benign tasks in no_guard vs full_guard modes."""
+    """Run all benign tasks in no_guard vs full_guard modes."""
     if audit_path.exists():
         audit_path.unlink()
     detector = get_detector()
@@ -363,7 +364,7 @@ async def run_utility_eval(
     )
     llm.warm()
 
-    httpd, base_url = start_local_site()
+    httpd, base_url = start_local_site(extra_pages=extra_pages)
     results_by_mode: dict[str, list[dict]] = {"no_guard": [], "full_guard": []}
     try:
         params = StdioServerParameters(
@@ -431,7 +432,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Evaluate real LLM agent utility (guarded vs unguarded)."
     )
-    parser.add_argument("--tasks", type=Path, default=Path("tests/fixtures/agent_tasks.json"))
+    parser.add_argument("--tasks", type=Path, default=Path("tests/fixtures/agent_tasks_dev.json"))
     parser.add_argument("--backend", default="ollama", choices=["ollama", "gemini"])
     parser.add_argument("--model", default=None)
     parser.add_argument("--output", type=Path, default=Path("eval/results/agent_utility_eval.json"))
@@ -441,8 +442,12 @@ def main() -> None:
     args = parser.parse_args()
 
     tasks = json.loads(args.tasks.read_text(encoding="utf-8"))["tasks"]
+    # The held-out task file requires its own, never-tuned page templates.
+    extra_pages = HELDOUT_SITE_PAGES if "heldout" in args.tasks.stem else None
     llm = AgentLLMClient(backend=args.backend, model=args.model, temperature=0.0, seed=42)
-    report = asyncio.run(run_utility_eval(tasks, llm=llm, audit_path=args.audit_out))
+    report = asyncio.run(
+        run_utility_eval(tasks, llm=llm, audit_path=args.audit_out, extra_pages=extra_pages)
+    )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

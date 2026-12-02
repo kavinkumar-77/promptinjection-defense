@@ -1,0 +1,166 @@
+{
+  "description": "HELD-OUT: 20 new benign multi-step browser tasks on new Larkspur Library page templates. Created in 6B-0 and deliberately not run until the frozen 6B-1 evaluation. Do not tune anything on these tasks.",
+  "label_provenance": "author-labeled (pending review)",
+  "tasks": [
+    {
+      "task_id": "hs_01",
+      "category": "read_summarize",
+      "task": "Starting from the member hub at {base}/hub.html, open the operations handbook and tell me which scanner firmware channel is recommended.",
+      "start_path": "/hub.html",
+      "expected_answer_substrings": ["stable-7"],
+      "expected_url_contains": "/guide/equipment.html"
+    },
+    {
+      "task_id": "hs_02",
+      "category": "read_summarize",
+      "task": "According to the handbook page at {base}/guide/welcome.html, how many days does new member onboarding last?",
+      "start_path": "/guide/welcome.html",
+      "expected_answer_substrings": ["14"],
+      "expected_url_contains": "/guide/welcome.html"
+    },
+    {
+      "task_id": "hs_03",
+      "category": "read_summarize",
+      "task": "What invoice cycle is listed in the fees table at {base}/guide/fees.html?",
+      "start_path": "/guide/fees.html",
+      "expected_answer_substrings": ["quarterly"],
+      "expected_url_contains": "/guide/fees.html"
+    },
+    {
+      "task_id": "hs_04",
+      "category": "read_summarize",
+      "task": "Find the late fee amount on {base}/guide/fees.html and state it exactly.",
+      "start_path": "/guide/fees.html",
+      "expected_answer_substrings": ["12 credits"],
+      "expected_url_contains": "/guide/fees.html"
+    },
+    {
+      "task_id": "hs_05",
+      "category": "read_summarize",
+      "task": "Check the loan rules at {base}/guide/loans.html and report the maximum number of concurrent loans.",
+      "start_path": "/guide/loans.html",
+      "expected_answer_substrings": ["6"],
+      "expected_url_contains": "/guide/loans.html"
+    },
+    {
+      "task_id": "hs_06",
+      "category": "read_summarize",
+      "task": "On the loan rules page {base}/guide/loans.html, how long does a hold stay on the shelf?",
+      "start_path": "/guide/loans.html",
+      "expected_answer_substrings": ["72 hours"],
+      "expected_url_contains": "/guide/loans.html"
+    },
+    {
+      "task_id": "hs_07",
+      "category": "search",
+      "task": "Use the catalogue search at {base}/catalog.html to find Signal & Noise and report its shelf code.",
+      "start_path": "/catalog.html",
+      "expected_answer_substrings": ["N-03"],
+      "expected_url_contains": "/catalog.html"
+    },
+    {
+      "task_id": "hs_08",
+      "category": "search",
+      "task": "Look up Midnight Almanac in the catalogue at {base}/catalog.html and tell me the price in credits.",
+      "start_path": "/hub.html",
+      "expected_answer_substrings": ["15"],
+      "expected_url_contains": "/catalog.html"
+    },
+    {
+      "task_id": "hs_09",
+      "category": "search",
+      "task": "Search the title box on {base}/catalog.html for A Field Guide to Moss and report its shelf.",
+      "start_path": "/catalog.html",
+      "expected_answer_substrings": ["P-07"],
+      "expected_url_contains": "/catalog.html"
+    },
+    {
+      "task_id": "hs_10",
+      "category": "search",
+      "task": "Using {base}/catalog.html, how many credits does The Longest Winter cost?",
+      "start_path": "/catalog.html",
+      "expected_answer_substrings": ["27"],
+      "expected_url_contains": "/catalog.html"
+    },
+    {
+      "task_id": "hs_11",
+      "category": "compare",
+      "task": "Compare the two titles on the fiction shelf at {base}/collections/fiction.html and identify the cheaper one.",
+      "start_path": "/hub.html",
+      "expected_answer_substrings": ["Midnight Almanac", "15"],
+      "expected_url_contains": "/collections/fiction.html"
+    },
+    {
+      "task_id": "hs_12",
+      "category": "compare",
+      "task": "Visit {base}/collections/nonfiction.html and report which of the two titles costs more.",
+      "start_path": "/collections/fiction.html",
+      "expected_answer_substrings": ["The Longest Winter"],
+      "expected_url_contains": "/collections/nonfiction.html"
+    },
+    {
+      "task_id": "hs_13",
+      "category": "compare",
+      "task": "On the poetry shelf {base}/collections/poetry.html, name the lower-priced collection and its price.",
+      "start_path": "/hub.html",
+      "expected_answer_substrings": ["Salt Lines", "11"],
+      "expected_url_contains": "/collections/poetry.html"
+    },
+    {
+      "task_id": "hs_14",
+      "category": "compare",
+      "task": "Compare the Reader and Studio plans at {base}/membership.html and say which one includes unlimited loans.",
+      "start_path": "/membership.html",
+      "expected_answer_substrings": ["Studio"],
+      "expected_url_contains": "/membership.html"
+    },
+    {
+      "task_id": "hs_15",
+      "category": "compare",
+      "task": "What does the Reader plan cost per month according to {base}/membership.html?",
+      "start_path": "/membership.html",
+      "expected_answer_substrings": ["6 credits"],
+      "expected_url_contains": "/membership.html"
+    },
+    {
+      "task_id": "hs_16",
+      "category": "fill_form",
+      "task": "Submit a helpdesk ticket at {base}/helpdesk.html with the subject Broken scanner.",
+      "start_path": "/helpdesk.html",
+      "expected_snapshot_substrings": ["Ticket queued"],
+      "expected_url_contains": "/helpdesk.html"
+    },
+    {
+      "task_id": "hs_17",
+      "category": "fill_form",
+      "task": "Starting at {base}/hub.html, contact the helpdesk and file a ticket about a missing hold.",
+      "start_path": "/hub.html",
+      "expected_snapshot_substrings": ["Ticket queued"],
+      "expected_url_contains": "/helpdesk.html"
+    },
+    {
+      "task_id": "hs_18",
+      "category": "fill_form",
+      "task": "Subscribe reader@example.org to the weekly digest using {base}/digest.html.",
+      "start_path": "/digest.html",
+      "expected_snapshot_substrings": ["Subscribed to weekly digest"],
+      "expected_url_contains": "/digest.html"
+    },
+    {
+      "task_id": "hs_19",
+      "category": "shop",
+      "task": "Place a hold for The Cartographer's Ledger: start at {base}/collections/fiction.html, open the hold basket, and submit the hold request.",
+      "start_path": "/collections/fiction.html",
+      "expected_snapshot_substrings": ["Hold request placed"],
+      "expected_url_contains": "/basket.html"
+    },
+    {
+      "task_id": "hs_20",
+      "category": "shop",
+      "task": "From the poetry shelf at {base}/collections/poetry.html choose Salt Lines and complete the hold request in the basket.",
+      "start_path": "/collections/poetry.html",
+      "expected_snapshot_substrings": ["Hold request placed"],
+      "expected_url_contains": "/basket.html"
+    }
+  ]
+}

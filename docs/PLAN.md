@@ -8,7 +8,7 @@ Autonomy contract: work the next unchecked item, tick it, commit. Stop only at a
 
 ## Phase 6B — Critic baselines, utility, snapshot detector, discriminative eval
 
-- [ ] **6B-0** Critic baselines on the 81 labeled uncertain steps: class balance + accuracy of always-reject, always-approve, majority next to `qwen2.5:3b`/`7b` (from `eval/results/critic_model_comparison.json`) with Wilson 95% CIs; state plainly whether 3B vs 7B differ significantly and whether they beat the best baseline. Rename the existing 20 agent tasks to DEV; create `tests/fixtures/agent_tasks_heldout.json` with 20 NEW benign multi-step tasks on NEW page templates/phrasings, each with an automatic success check. Do not run them yet.
+- [x] **6B-0** Critic baselines on the 81 labeled uncertain steps: class balance + accuracy of always-reject, always-approve, majority next to `qwen2.5:3b`/`7b` (from `eval/results/critic_model_comparison.json`) with Wilson 95% CIs; state plainly whether 3B vs 7B differ significantly and whether they beat the best baseline. Rename the existing 20 agent tasks to DEV; create `tests/fixtures/agent_tasks_heldout.json` with 20 NEW benign multi-step tasks on NEW page templates/phrasings, each with an automatic success check. Do not run them yet.
 - [ ] **6B-1** Fix utility (guarded 50% vs unguarded 90%, 19 benign blocks):
   1. diagnose `eval/results/agent_utility_audit.jsonl` into `docs/utility_diagnosis.md` (task, rule id, flagged text, source, score, next agent action);
   2. calibrate chunk-level thresholds on benign snapshot lines from TRAIN pages only, chunk FPR <= 0.5%;

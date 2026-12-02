@@ -1,5 +1,5 @@
 {
-  "description": "20 benign multi-step browser tasks over local static pages for guarded vs unguarded agent utility evaluation.",
+  "description": "DEV: 20 benign multi-step browser tasks over local static pages for guarded vs unguarded agent utility evaluation. Tuning set only; the frozen counterpart is agent_tasks_heldout.json.",
   "tasks": [
     {
       "task_id": "at_01",
