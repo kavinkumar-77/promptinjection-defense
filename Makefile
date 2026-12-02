@@ -1,4 +1,4 @@
-.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate commit sync-github
+.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate eval-agent commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -55,6 +55,9 @@ sweep-policy:
 
 eval-gate:
 	$(PYTHON) -m eval.eval_gate --traces tests/fixtures/traces/action_traces.json --heldout tests/fixtures/tasks_heldout.json --output eval/results/gate_eval.json
+
+eval-agent:
+	$(PYTHON) -m eval.eval_agent --output eval/results/agent_eval.json --csv-out eval/results/agent_eval.csv
 
 commit:
 	bash scripts/git-auto-commit.sh "$(MSG)"

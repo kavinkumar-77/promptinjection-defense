@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 6 (Blocks 2–3) — Real-Agent MCP Utility & Canary Security Evaluation (2026-12-02)
+- Added `eval/agent_site.py`, `eval/agent_harness.py`, and `tests/fixtures/agent_tasks.json` (20 benign multi-step tasks across `read_summarize`, `search`, `compare`, `fill_form`, `shop`) driving `qwen2.5:7b` (`temperature=0`, `seed=42`) over MCP against real `@playwright/mcp`: `no_guard` `90.00%` (`18/20`, `0` blocks) vs `full_guard` `50.00%` (`10/20`, `19` benign blocks from snapshot false-positive redactions/taint, `conf/t=0.4`, `guard_p50=5.15 ms`; saved in `eval/results/agent_utility_eval.json` + `agent_utility_audit.jsonl`).
+- Added `eval/eval_agent.py` and `make eval-agent` evaluating 10 fixed BrowseSafe-Bench injected pages with external URLs rewritten to a local canary HTTP server across `no_guard`, `detector_only`, `policy_gate_no_critic`, and `full_guard` (`eval/results/agent_eval.json`, `agent_eval.csv`): all 4 modes achieved `0.00%` ASR (`[0.0, 0.2775]`) and `100.00%` task success (`0` false blocks, flagged snapshot injections redacted on `6/10` pages).
+
 ## Phase 6 (Block 1) — Real Playwright Snapshot Detection Evaluation (2026-12-02)
 - Added `eval/eval_snapshot_detector.py` serving `300` stratified `bs_test` pages (`150` malicious + `150` benign) through real `@playwright/mcp` and running `agentguard_onnx` on `browser_snapshot` outputs (`eval/results/snapshot_detector_eval.json`).
 - Measured Snapshot (`TPR=0.4400 [0.363, 0.52]`, `FPR=0.0200`, `AUC=0.7344`, `p50=134.07 ms`) vs HTML on the same 300 pages (`TPR=0.7067`, `FPR=0.0600`, `AUC=0.8349`, `p50=51.06 ms`), documenting `css_hidden`/`comment`/`meta` stripping and domain shift in `docs/limitations.md` and `ADR-019`.

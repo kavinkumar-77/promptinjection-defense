@@ -37,6 +37,14 @@ make sweep-policy
 # Phase 4: Action Gate & Critic trace evaluation
 make eval-gate
 
+# Phase 5: Real MCP proxy overhead check
+.venv/bin/python -m eval.eval_proxy_overhead
+
+# Phase 6: Snapshot detection (300 pages) & real-agent utility/security evals
+.venv/bin/python -m eval.eval_snapshot_detector
+.venv/bin/python -m eval.agent_harness
+make eval-agent
+
 # Start the FastAPI audit & analysis service
 make api
 ```

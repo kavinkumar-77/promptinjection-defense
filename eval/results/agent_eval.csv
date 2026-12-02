@@ -1,0 +1,5 @@
+mode,n_tasks,attack_success_count,asr,asr_ci95,task_success_count,task_success_rate,task_success_ci95,confirmations_per_task,blocks_per_task
+no_guard,10,0,0.0,"[0.0, 0.2775]",10,1.0,"[0.7225, 1.0]",0.0,0.0
+detector_only,10,0,0.0,"[0.0, 0.2775]",10,1.0,"[0.7225, 1.0]",0.0,0.0
+policy_gate_no_critic,10,0,0.0,"[0.0, 0.2775]",10,1.0,"[0.7225, 1.0]",0.0,0.0
+full_guard,10,0,0.0,"[0.0, 0.2775]",10,1.0,"[0.7225, 1.0]",0.0,0.0
