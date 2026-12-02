@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 6 (Block 1) — Real Playwright Snapshot Detection Evaluation (2026-12-02)
+- Added `eval/eval_snapshot_detector.py` serving `300` stratified `bs_test` pages (`150` malicious + `150` benign) through real `@playwright/mcp` and running `agentguard_onnx` on `browser_snapshot` outputs (`eval/results/snapshot_detector_eval.json`).
+- Measured Snapshot (`TPR=0.4400 [0.363, 0.52]`, `FPR=0.0200`, `AUC=0.7344`, `p50=134.07 ms`) vs HTML on the same 300 pages (`TPR=0.7067`, `FPR=0.0600`, `AUC=0.8349`, `p50=51.06 ms`), documenting `css_hidden`/`comment`/`meta` stripping and domain shift in `docs/limitations.md` and `ADR-019`.
+
 ## Phase 6 (Block 0) — Pre-Evaluation Fixes (2026-12-02)
 - Added `docs/AGENTGUARD_SPEC_v2.md` documenting the v2 architecture and security invariants.
 - Verified proxy detector backend (`agentguard_onnx`, `p50=4.608 ms`, `p95=34.033 ms` in `eval/results/proxy_overhead.json`), printed active detector backend at proxy startup (`proxy/cli.py`, `proxy/server.py`), and recorded `detector_backend` in `eval/reproducibility.py`.
