@@ -251,7 +251,10 @@ def test_stdio_proxy_wire_roundtrip_with_mock_subprocess() -> None:
     """Spawn proxy CLI over real MCP stdio connected to tests/fixtures/mock_mcp_server.py."""
 
     async def _run() -> None:
+        import os
+
         repo_root = str(Path(__file__).resolve().parents[1])
+        env = {**os.environ, "AGENTGUARD_DETECTOR_MODE": "rule_baseline"}
         params = StdioServerParameters(
             command=sys.executable,
             args=[
@@ -269,6 +272,7 @@ def test_stdio_proxy_wire_roundtrip_with_mock_subprocess() -> None:
                 f"{sys.executable} -m tests.fixtures.mock_mcp_server",
             ],
             cwd=repo_root,
+            env=env,
         )
         async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
             await session.initialize()
