@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sys
 import time
@@ -47,8 +48,10 @@ class AgentGuardProxy:
         detector: BaseDetector | None = None,
         gate: ActionGate | None = None,
         confirm_callback: ConfirmationCallback | None = None,
+        on_audit: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.config = config
+        self.on_audit = on_audit
         self.policy = policy or compile_policy(
             config.task,
             config.start_url,
@@ -70,6 +73,10 @@ class AgentGuardProxy:
 
     def _record_audit(self, event: dict[str, Any]) -> None:
         self.audit_events.append(event)
+        if self.on_audit is not None:
+            # Observability must never change a security decision.
+            with contextlib.suppress(Exception):
+                self.on_audit(event)
         if self.config.audit_log_path:
             path = Path(self.config.audit_log_path)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,6 +157,23 @@ class AgentGuardProxy:
             return err_result
 
         if err_result is not None:
+            rule_ids = []
+            evidence: list[dict[str, Any]] = []
+            if decision is not None:
+                rule_ids = sorted({r.rule_id for r in decision.rules if not r.passed})
+                for cid in decision.taint.evidence_chunk_ids[:6]:
+                    sc = self.gate_session.chunks.get(cid)
+                    if sc is None:
+                        continue
+                    evidence.append(
+                        {
+                            "chunk_id": cid,
+                            "text": sc.chunk.raw_text.strip()[:240],
+                            "source": sc.chunk.source_type.value,
+                            "score": sc.chunk.risk_score,
+                            "tier": sc.chunk.risk_tier,
+                        }
+                    )
             self._record_audit(
                 {
                     "tool": tool_name,
@@ -159,6 +183,14 @@ class AgentGuardProxy:
                     "critic_ms": (
                         decision.tier_latency_ms.get("critic_ms", 0.0) if decision else 0.0
                     ),
+                    "rule_ids": rule_ids,
+                    "reason": decision.reason if decision else "",
+                    "critic_reason": (
+                        decision.critic_verdict.reason
+                        if decision and decision.critic_verdict
+                        else None
+                    ),
+                    "evidence": evidence,
                     "guard_ms": guard_ms,
                     "downstream_ms": 0.0,
                     "total_ms": round((time.perf_counter() - t_total) * 1000.0, 3),
@@ -189,15 +221,37 @@ class AgentGuardProxy:
         if res_report.changed or res_report.chunks_flagged > 0:
             print(
                 f"[AgentGuard Proxy] Inspected '{tool_name}': chunks={res_report.chunks_total}, "
-                f"flagged={res_report.chunks_flagged}, redacted={res_report.redacted_chunk_ids}",
+                f"flagged={res_report.chunks_flagged}, "
+                f"suspicious={res_report.chunks_suspicious}, "
+                f"redacted={res_report.redacted_chunk_ids}",
                 file=sys.stderr,
             )
+
+        evidence_chunks: list[dict[str, Any]] = []
+        if decision is not None:
+            for cid in decision.taint.evidence_chunk_ids[:6]:
+                sc = self.gate_session.chunks.get(cid)
+                if sc is None:
+                    continue
+                evidence_chunks.append(
+                    {
+                        "chunk_id": cid,
+                        "text": sc.chunk.raw_text.strip()[:240],
+                        "source": sc.chunk.source_type.value,
+                        "score": sc.chunk.risk_score,
+                        "tier": sc.chunk.risk_tier,
+                    }
+                )
 
         self._record_audit(
             {
                 "tool": tool_name,
                 "decision": decision.decision.value if decision else "allow",
                 "risk_tier": decision.risk_tier.value if decision else "low",
+                "rule_ids": (
+                    sorted({r.rule_id for r in decision.rules if not r.passed}) if decision else []
+                ),
+                "evidence": evidence_chunks,
                 "critic_called": decision.critic_called if decision else False,
                 "critic_ms": (decision.tier_latency_ms.get("critic_ms", 0.0) if decision else 0.0),
                 "confirm_used": (
@@ -208,6 +262,8 @@ class AgentGuardProxy:
                 "downstream_ms": dn_ms,
                 "chunks_total": res_report.chunks_total,
                 "chunks_flagged": res_report.chunks_flagged,
+                "chunks_suspicious": res_report.chunks_suspicious,
+                "suspicious_chunks": res_report.suspicious_chunks,
                 "total_ms": round((time.perf_counter() - t_total) * 1000.0, 3),
             }
         )

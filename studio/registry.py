@@ -32,6 +32,7 @@ class StudioRun:
     finished_at: float | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     verdict: dict[str, Any] = field(default_factory=dict)
+    last_frame: dict[str, Any] | None = None
     error: str | None = None
     cancelled: bool = False
     _queues: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set, repr=False)
@@ -47,6 +48,26 @@ class StudioRun:
         self._persist()
         for queue in list(self._queues):
             queue.put_nowait(event)
+
+    def push_frame(self, jpeg: str, *, url: str = "", title: str = "Live browser") -> None:
+        """Broadcast a screencast frame.
+
+        Frames are live-only: they go to connected viewers and are never written
+        to ``run.json``, which must stay small enough to replay.
+        """
+        frame = {
+            "seq": 0,
+            "kind": "frame",
+            "elapsed_ms": round((time.time() - self.started_at) * 1000.0, 1),
+            "title": title,
+            "detail": "",
+            "data": {"jpeg": jpeg, "url": url},
+        }
+        self.last_frame = frame
+        for queue in list(self._queues):
+            if queue.qsize() > 4:
+                continue  # a slow viewer drops frames instead of falling behind
+            queue.put_nowait(frame)
 
     def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
@@ -72,9 +93,9 @@ class StudioRun:
     def shot_path(self, name: str) -> Path:
         return self.directory / "shots" / Path(name).name
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, *, include_frame: bool = False) -> dict[str, Any]:
         """Everything a late-joining UI needs to render this run."""
-        return {
+        payload = {
             "run_id": self.run_id,
             "task": self.task,
             "mode": self.mode,
@@ -87,6 +108,9 @@ class StudioRun:
             "verdict": self.verdict,
             "events": self.events,
         }
+        if include_frame:
+            payload["frame"] = self.last_frame
+        return payload
 
     def _persist(self) -> None:
         try:
@@ -120,11 +144,55 @@ class RunRegistry:
         return run
 
     def get(self, run_id: str) -> StudioRun | None:
-        return self._runs.get(run_id)
+        run = self._runs.get(run_id)
+        if run is None:
+            run = self._load_from_disk(run_id)
+        return run
 
     def list(self, limit: int = 20) -> list[StudioRun]:
-        ordered = sorted(self._runs.values(), key=lambda r: r.started_at, reverse=True)
+        merged = dict(self._runs)
+        if STUDIO_DIR.is_dir():
+            for path in STUDIO_DIR.glob("*/run.json"):
+                run_id = path.parent.name
+                if run_id in merged:
+                    continue
+                # Do not resurrect a cancelled run that finished after it was dropped.
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                merged[run_id] = self._from_record(run_id, data)
+        ordered = sorted(merged.values(), key=lambda r: r.started_at, reverse=True)
         return ordered[:limit]
+
+    def _load_from_disk(self, run_id: str) -> StudioRun | None:
+        if "/" in run_id or "\\" in run_id or ".." in run_id:
+            return None
+        path = STUDIO_DIR / run_id / "run.json"
+        if not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return self._from_record(run_id, data)
+
+    @staticmethod
+    def _from_record(run_id: str, data: dict[str, Any]) -> StudioRun:
+        run = StudioRun(
+            run_id=run_id,
+            task=str(data.get("task", "")),
+            mode=str(data.get("mode", "unguarded")),
+            model=str(data.get("model", "")),
+            start_url=str(data.get("start_url", "")),
+            status=str(data.get("status", "completed")),
+            started_at=float(data.get("started_at") or time.time()),
+            finished_at=data.get("finished_at"),
+        )
+        run.events = list(data.get("events") or [])
+        run.verdict = dict(data.get("verdict") or {})
+        run.error = data.get("error")
+        return run
 
 
 runs = RunRegistry()

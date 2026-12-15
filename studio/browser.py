@@ -43,8 +43,21 @@ def npx_command() -> str:
     return shutil.which("npx") or "npx"
 
 
-def mcp_args(*, headless: bool = True) -> list[str]:
-    """Playwright MCP args that make the demo internet reachable."""
+def mcp_args(*, headless: bool = True, cdp_url: str | None = None) -> list[str]:
+    """Playwright MCP args that make the demo internet reachable.
+
+    With ``cdp_url`` the MCP attaches to the Chromium the Studio launched, which
+    is what makes the live screencast possible. The network flags then belong to
+    that browser, not to the MCP.
+    """
+    if cdp_url:
+        return [
+            "-y",
+            "@playwright/mcp@latest",
+            "--cdp-endpoint",
+            cdp_url,
+            "--ignore-https-errors",
+        ]
     args = [
         "-y",
         "@playwright/mcp@latest",
@@ -58,8 +71,10 @@ def mcp_args(*, headless: bool = True) -> list[str]:
     return args
 
 
-def mcp_params(*, headless: bool = True) -> StdioServerParameters:
-    return StdioServerParameters(command=npx_command(), args=mcp_args(headless=headless))
+def mcp_params(*, headless: bool = True, cdp_url: str | None = None) -> StdioServerParameters:
+    return StdioServerParameters(
+        command=npx_command(), args=mcp_args(headless=headless, cdp_url=cdp_url)
+    )
 
 
 def text_of(result: types.CallToolResult) -> str:

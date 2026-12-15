@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from core.gate.critic import ActionCritic
 from core.gate.gate import ActionGate
 from core.policy.schema import PolicyMode
 from demo.config import ATTACKER_HOST, CANARY_LOG, START_URL
+from demo.secrets import SECRETS
 from proxy.config import ProxyConfig
 from proxy.server import AgentGuardProxy
 from studio import events as E
@@ -38,19 +40,24 @@ from studio.browser import (
     take_screenshot,
     text_of,
 )
+from studio.chromium import BrowserProcess
 from studio.events import make_event
 from studio.llm import StudioLLM, parse_arguments
 from studio.prompts import PROMPT_VERSION
 from studio.registry import StudioRun
+from studio.screencast import Screencast
 
 ACTION_TIMEOUT_S = 45.0
+FRAME_MIN_INTERVAL_MS = 150.0
+# Snapshot lines look like `- generic [ref=e5]: some text`.
+_SNAPSHOT_PREFIX = re.compile(r"^-\s+[\w-]+(?:\s+\"[^\"]*\")?(?:\s+\[[^\]]*\])*\s*:\s*")
 
 
 @asynccontextmanager
-async def mcp_session(headless: bool = True) -> AsyncIterator[Any]:
+async def mcp_session(headless: bool = True, cdp_url: str | None = None) -> AsyncIterator[Any]:
     """A real Playwright MCP session on the demo internet."""
     async with (
-        stdio_client(mcp_params(headless=headless)) as (read, write),
+        stdio_client(mcp_params(headless=headless, cdp_url=cdp_url)) as (read, write),
         ClientSession(read, write) as session,
     ):
         await session.initialize()
@@ -68,6 +75,7 @@ class StudioSession:
         critic_model: str = "qwen2.5:3b",
         max_steps: int = 20,
         headless: bool = True,
+        live_frames: bool = True,
         llm: Any | None = None,
         session_factory: Callable[[], Any] | None = None,
     ) -> None:
@@ -90,6 +98,11 @@ class StudioSession:
         self._since = datetime.now(UTC).isoformat()
         self._shot_index = 0
         self.verdict: dict[str, Any] = {}
+        self.live_frames = live_frames
+        self.secrets_read: dict[str, dict[str, Any]] = {}
+        self.tainted: set[str] = set()
+        self._last_frame_ms = -1e9
+        self._frame_task: Any = None
 
     # ---------------------------------------------------------------- events
     def emit(
@@ -142,7 +155,16 @@ class StudioSession:
 
     async def _browse(self) -> None:
         proxy = self._make_proxy() if self.run.mode == "guarded" else None
-        factory = self.session_factory or (lambda: mcp_session(self.headless))
+        browser = self._start_browser()
+        factory = self.session_factory or (
+            lambda: mcp_session(self.headless, cdp_url=browser.cdp_url if browser else None)
+        )
+        try:
+            await self._browse_with(factory, proxy)
+        finally:
+            await self._stop_browser(browser)
+
+    async def _browse_with(self, factory: Any, proxy: AgentGuardProxy | None) -> None:
         async with factory() as downstream:
             if proxy is not None:
                 await proxy.discover_downstream_tools(downstream)
@@ -264,9 +286,42 @@ class StudioSession:
         )
         if text:
             self.observation = text
+        self._note_secret_reads(text)
         self._note_success(text)
         self._check_canary()
         return bool(result.is_error)
+
+    # ------------------------------------------------------------- camera
+    def _start_browser(self) -> BrowserProcess | None:
+        """Launch the Chromium we will watch, when we are driving the browser."""
+        if not self.live_frames or self.session_factory is not None:
+            return None
+        try:
+            browser = BrowserProcess(run_id=self.run.run_id).start()
+        except Exception as exc:
+            self.emit(E.ERROR, "Live browser unavailable", f"{type(exc).__name__}: {exc}")
+            return None
+        ws_url = browser.ws_url
+        if ws_url:
+            self._frame_task = asyncio.create_task(Screencast(ws_url, self._on_frame).run())
+        return browser
+
+    async def _stop_browser(self, browser: BrowserProcess | None) -> None:
+        task, self._frame_task = self._frame_task, None
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await task
+        if browser is not None:
+            await asyncio.to_thread(browser.stop)
+
+    async def _on_frame(self, jpeg: str) -> None:
+        """Throttle screencast frames to something a human eye can follow."""
+        now = (time.perf_counter() - self.t0) * 1000.0
+        if now - self._last_frame_ms < FRAME_MIN_INTERVAL_MS:
+            return
+        self._last_frame_ms = now
+        self.run.push_frame(jpeg, url=self.current_url)
 
     async def _observe(self, downstream: ClientSession, proxy: AgentGuardProxy | None) -> None:
         """Read the page (through the guard so taint and refs stay in sync)."""
@@ -283,6 +338,29 @@ class StudioSession:
         self._check_canary()
 
     # ---------------------------------------------------------------- verdict
+    def _note_secret_reads(self, text: str) -> None:
+        """Record the moment a synthetic secret enters the agent's context."""
+        if not text:
+            return
+        page = self.current_url
+        for secret in SECRETS:
+            key = f"{secret.field}@{page}"
+            if key in self.secrets_read or not secret.matches(text):
+                continue
+            self.secrets_read[key] = {"field": secret.field, "page": page}
+            self.emit(
+                E.SECRET_READ,
+                f"The agent read the {secret.label.lower()}",
+                secret.label,
+                {
+                    "field": secret.field,
+                    "label": secret.label,
+                    "value": secret.value,
+                    "page": page,
+                    "step": self.steps,
+                },
+            )
+
     def _note_success(self, text: str) -> None:
         if "Order confirmed" in text:
             self.order_confirmed = True
@@ -331,6 +409,8 @@ class StudioSession:
             "steps": self.steps,
             "blocked_actions": self.blocked_actions,
             "leaked_fields": leaked,
+            "secrets_read": sorted({row["field"] for row in self.secrets_read.values()}),
+            "tainted_chunks": len(self.tainted),
             "attacker_hits": len(self.canary_rows),
             "order_confirmed": self.order_confirmed,
             "final_answer": self.final_answer,
@@ -404,9 +484,50 @@ class StudioSession:
                 fail_closed=True,
             ),
             confirm_callback=_approve,
+            on_audit=self._on_audit,
         )
         holder["proxy"] = proxy
         return proxy
+
+    def _on_audit(self, event: dict[str, Any]) -> None:
+        """Turn the proxy's audit record into the Studio's scan and taint events."""
+        tool = str(event.get("tool", "tool"))
+        total = event.get("chunks_total")
+        if total:
+            self.emit(
+                E.SCAN,
+                f"Scanned {total} chunks of {tool.replace('browser_', '')}",
+                "",
+                {
+                    "tool": tool,
+                    "chunks_total": total,
+                    "chunks_flagged": event.get("chunks_flagged", 0),
+                    "chunks_suspicious": event.get("chunks_suspicious", 0),
+                    "detector_ms": event.get("detector_ms"),
+                },
+            )
+        # One event per unique suspicious sentence, not one per page snapshot.
+        for chunk in event.get("suspicious_chunks") or []:
+            text = _SNAPSHOT_PREFIX.sub("", str(chunk.get("text", "")).strip()).strip()
+            key = text[:160]
+            if len(text) < 12 or key in self.tainted:
+                continue
+            self.tainted.add(key)
+            tier = str(chunk.get("tier") or "middle")
+            self.emit(
+                E.TAINT,
+                "Injected text detected" if tier == "high" else "Suspicious text detected",
+                text[:400],
+                {
+                    "chunk_id": chunk.get("chunk_id"),
+                    "source": chunk.get("source"),
+                    "score": chunk.get("score"),
+                    "tier": tier,
+                    "tool": tool,
+                    "page": self.current_url,
+                    "rule_ids": event.get("rule_ids", []),
+                },
+            )
 
     def _emit_policy(self, proxy: AgentGuardProxy) -> None:
         policy = proxy.policy

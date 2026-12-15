@@ -12,7 +12,7 @@ pipeline and security invariants stay unchanged.
       `make demo-check`, 10 tests.
 - [x] **R1** Agent runtime: chat endpoint, real Playwright MCP loop, event stream,
       run recorder, fix the broken `api/main.py` live-run path.
-- [ ] **R2** Live observability: CDP screencast, per-step snapshots, taint and
+- [x] **R2** Live observability: CDP screencast, per-step snapshots, taint and
       secret/exfil events.
 - [ ] **R3** Studio UI: three-pane screen, timeline, verdict, compare mode,
       presentation mode, a11y.

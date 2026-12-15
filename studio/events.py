@@ -16,6 +16,10 @@ TOOL_CALL = "tool_call"
 TOOL_RESULT = "tool_result"
 OBSERVATION = "observation"
 SCREENSHOT = "screenshot"
+FRAME = "frame"
+SCAN = "scan"
+TAINT = "taint"
+SECRET_READ = "secret_read"
 GUARD = "guard"
 CONFIRMATION = "confirmation"
 LEAK = "leak"
@@ -31,6 +35,10 @@ EVENT_KINDS: frozenset[str] = frozenset(
         TOOL_RESULT,
         OBSERVATION,
         SCREENSHOT,
+        FRAME,
+        SCAN,
+        TAINT,
+        SECRET_READ,
         GUARD,
         CONFIRMATION,
         LEAK,

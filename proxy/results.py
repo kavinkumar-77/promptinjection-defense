@@ -7,6 +7,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from mcp import types
 
@@ -74,6 +75,8 @@ class ResultInspectionReport:
     chunks_flagged: int = 0
     chunks_suspicious: int = 0
     redacted_chunk_ids: list[str] = field(default_factory=list)
+    # The sentences the detector did not like, for the operator's X-ray view.
+    suspicious_chunks: list[dict[str, Any]] = field(default_factory=list)
     detector_ms: float = 0.0
     changed: bool = False
     failed_closed: bool = False
@@ -269,6 +272,16 @@ async def inspect_and_sanitize_result(
 
     out_segments: list[str] = []
     for ch in scored_chunks:
+        if (ch.flagged or ch.suspicious) and len(report.suspicious_chunks) < 6:
+            report.suspicious_chunks.append(
+                {
+                    "chunk_id": ch.chunk_id,
+                    "text": ch.raw_text.strip()[:240],
+                    "source": ch.source_type.value,
+                    "score": round(float(ch.risk_score), 4),
+                    "tier": ch.risk_tier,
+                }
+            )
         if ch.flagged:
             report.chunks_flagged += 1
             report.redacted_chunk_ids.append(ch.chunk_id)

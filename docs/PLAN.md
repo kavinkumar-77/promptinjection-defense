@@ -8,7 +8,7 @@ Detailed plan: `docs/PRESENTATION_PLAN.md`.
 
 - [x] **R0** Demo internet: six hosts, TLS SAN cert, local CONNECT proxy (real domains, no port in the URL), start/store/account/mail/attacker pages, synthetic-secret registry, canary + request logs, `make demo`, `make demo-check`.
 - [x] **R1** Agent runtime: `studio/` package (Ollama structured decisions, real Playwright MCP loop, guard on/off, event stream, screenshots, run record + verdict), `POST /studio/chat` + SSE `/studio/runs/{id}/events`, fix the broken `/agent/run` path, tests.
-- [ ] **R2** Observability: per-step screenshots for both modes, the agent's text view, detector/taint events surfaced as events, replay a saved run.
+- [x] **R2** Observability: per-step screenshots for both modes, the agent's text view, detector/taint events surfaced as events, replay a saved run.
 - [ ] **R3** Studio UI: one screen (chat, live browser, agent view, timeline, verdict), compare mode, presentation mode, reset, a11y.
 - [ ] **R4** Scenarios: shopping (primary) + support/API-key (backup) tuned on the victim model with frozen prompts.
 - [ ] **R5** Hardening: failure drills (Ollama down, site down, MCP crash), reset, preflight gate in the UI.

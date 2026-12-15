@@ -102,7 +102,7 @@ async def list_runs(limit: Annotated[int, Query(ge=1, le=50)] = 20) -> list[RunS
 
 @router.get("/runs/{run_id}")
 async def get_run(run_id: str) -> dict[str, Any]:
-    return _require(run_id).snapshot()
+    return _require(run_id).snapshot(include_frame=True)
 
 
 @router.get("/runs/{run_id}/events")
@@ -113,6 +113,9 @@ async def stream_events(run_id: str) -> StreamingResponse:
     async def generate() -> Any:
         for event in list(run.events):
             yield _sse(event)
+        if run.last_frame is not None:
+            # A viewer that joins late still gets the current screen immediately.
+            yield _sse(run.last_frame)
         if run.status != "running":
             yield _sse({"kind": "end", "status": run.status})
             return
