@@ -5,7 +5,7 @@ Newest first.
 
 | Item | Result | Key numbers | Commit |
 |------|--------|-------------|--------|
-| R0 | Demo internet for the Studio: six hosts (`larkspur.market`, account, mail, start, support, attacker), TLS SAN cert, local CONNECT proxy so URLs carry no port, start/store/account/mail/attacker pages, synthetic-secret registry + canary matcher, request/proxy logs, `make demo`/`make demo-check`, 10 tests. | Preflight 4/4 (Ollama, Chromium, MCP, 6 hosts + proxy + canary); 156 tests pass; real Chromium renders `https://larkspur.market/` | `0dd1d14` |
+| R0 | Demo internet for the Studio: six hosts (`larkspur.market`, account, mail, start, support, attacker), TLS SAN cert, local CONNECT proxy so URLs carry no port, start/store/account/mail/attacker pages, synthetic-secret registry + canary matcher, request/proxy logs, `make demo`/`make demo-check`, 10 tests. | Preflight 4/4 (Ollama, Chromium, MCP, 6 hosts + proxy + canary); 156 tests pass; real Chromium renders `https://larkspur.market/` | `0f80db1` |
 | UI+Start | Replaced minimal audit viewer with uniform 6-tab **AgentGuard v2 Control Center** (`Overview`, `Live Scanner`, `Policy Compiler`, `Action Gate`, `Confirmations`, `Audit Log`), added `GET /metrics/summary` and `GET /gate/decisions` + CORS in `api/main.py`, and one-command launcher `scripts/start_app.sh` (`make start`). | Vitest 2/2 passed; `vite build` 452 ms; `ruff` clean | uncommitted |
 | 10.1–10.2 | IEEEtran paper in `paper/` (`main.tex`, `refs.bib`) with all tables/figures from `paper/results/` and verified references. | `make paper` | uncommitted |
 | 9.1 | Updated `README.md` (Mermaid architecture, install/usage, limitations), `docs/threat_model.md`, `docs/limitations.md`, and `docs/RESULTS_SUMMARY.md`. | — | uncommitted |
