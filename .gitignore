@@ -53,6 +53,8 @@ tokens.json
 # Node / UI
 ui/node_modules/
 ui/dist/
+frontend/node_modules/
+frontend/dist/
 
 # LaTeX build artifacts
 paper/*.aux

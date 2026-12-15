@@ -1,4 +1,4 @@
-.PHONY: help test lint format api prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate eval-agent check-env commit sync-github
+.PHONY: help test lint format api start demo demo-check prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate eval-agent check-env commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -11,9 +11,12 @@ help:
 	@echo "  make lint             Run ruff check and format check"
 	@echo "  make format           Auto-format code with ruff"
 	@echo "  make api              Start FastAPI audit & guard service on 127.0.0.1:8000"
+	@echo "  make demo             Start the Studio demo internet (TLS + CONNECT proxy)"
+	@echo "  make demo-check       Preflight Ollama, Chromium, MCP, demo hosts and canary"
 	@echo "  make prep-data        Build reproducible train/val/test and chunk splits"
 	@echo "  make train-detector   Fine-tune chunk-level encoder on GPU/CPU"
 	@echo "  make calibrate-export Export ONNX detector and calibrate FPR thresholds"
+	@echo "  make calibrate-snapshot Calibrate high/middle thresholds on benign TRAIN snapshots"
 	@echo "  make eval-detector    Benchmark our ONNX detector vs baselines on test split"
 	@echo "  make eval-policy      Evaluate Task-Scoped Policy Compiler on held-out dev/test + self-consistency"
 	@echo "  make sweep-policy     Sweep strict/balanced/permissive modes across held-out tasks"
@@ -28,15 +31,24 @@ test:
 	$(PYTEST)
 
 lint:
-	$(RUFF) check core api training eval tests proxy
-	$(RUFF) format --check core api training eval tests proxy
+	$(RUFF) check core api training eval tests proxy demo
+	$(RUFF) format --check core api training eval tests proxy demo
 
 format:
-	$(RUFF) format core api training eval tests proxy
-	$(RUFF) check --fix core api training eval tests proxy
+	$(RUFF) format core api training eval tests proxy demo
+	$(RUFF) check --fix core api training eval tests proxy demo
 
 api:
 	$(UVICORN) api.main:app --host 127.0.0.1 --port 8000 --reload
+
+start:
+	chmod +x scripts/start_app.sh && bash scripts/start_app.sh
+
+demo:
+	$(PYTHON) -m demo
+
+demo-check:
+	$(PYTHON) -m demo.check
 
 prep-data:
 	$(PYTHON) -m training.dataset_prep --output-dir data/splits
@@ -46,6 +58,9 @@ train-detector:
 
 calibrate-export:
 	$(PYTHON) -m training.calibrate_export --model-dir models/detector --splits-dir data/splits
+
+calibrate-snapshot:
+	$(PYTHON) -m eval.calibrate_snapshot_thresholds --n-pages 200
 
 eval-detector:
 	$(PYTHON) -m eval.eval_detector --splits-dir data/splits --model-dir models/detector --output-dir eval/results
@@ -76,3 +91,13 @@ sync-github:
 
 check-env:
 	bash scripts/check_env.sh
+
+eval-all:
+	PYTHONPATH=. .venv/bin/python eval/aggregate_results.py
+
+paper:
+	@if command -v pdflatex >/dev/null 2>&1; then \
+		cd paper && pdflatex -interaction=nonstopmode main.tex && bibtex main && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex; \
+	else \
+		echo "LaTeX (pdflatex) not found. Install with: sudo pacman -S texlive-core texlive-latexextra texlive-bibtexextra"; \
+	fi
