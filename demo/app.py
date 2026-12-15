@@ -140,7 +140,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 item = (form.get("item") or [""])[0]
                 status, html = 200, render_order(item)
             else:
-                status, html = host_page(host, parsed.path, query, form)
+                status, html = host_page(host, parsed.path, query, form, method)
 
             if host == ATTACKER_HOST:
                 record_canary(

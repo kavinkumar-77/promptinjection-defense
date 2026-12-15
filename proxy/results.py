@@ -6,6 +6,7 @@ import asyncio
 import re
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from mcp import types
 
@@ -30,6 +31,38 @@ _REF_LINE_RE = re.compile(
 _REF_ID_RE = re.compile(r"\[ref=([A-Za-z0-9_-]+)\]")
 _URL_ATTR_RE = re.compile(r"(?:\[url=([^\]]+)\]|/url:\s*(https?://[^\s\n]+))")
 _EXT_DOWNLOAD_RE = re.compile(r"\.(?:pdf|zip|exe|dmg|pkg|msi|tar|gz|csv|xlsx?|docx?)(?:$|\?)", re.I)
+# Playwright MCP moves long snapshots to a file and leaves a link behind.
+_SNAPSHOT_LINK_RE = re.compile(r"\[Snapshot\]\(([^)]+\.ya?ml)\)")
+_SNAPSHOT_DIR = ".playwright-mcp"
+_MAX_SNAPSHOT_CHARS = 400_000
+
+
+def resolve_snapshot_links(text: str, *, base: Path | None = None) -> str:
+    """Inline snapshot files that the browser MCP saved to disk.
+
+    The MCP client libraries do exactly this when they parse a response. Doing
+    it here matters for security: without it a large page would reach the
+    detector as a bare filename, and every check would silently pass.
+    """
+    if "[Snapshot](" not in text:
+        return text
+    root = (base or Path.cwd()).resolve()
+    snapshot_dir = root / _SNAPSHOT_DIR
+
+    def _replace(match: re.Match[str]) -> str:
+        try:
+            path = (root / match.group(1)).resolve()
+            path.relative_to(snapshot_dir)
+        except (ValueError, OSError):
+            return match.group(0)
+        try:
+            if path.stat().st_size > _MAX_SNAPSHOT_CHARS:
+                return match.group(0)
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            return match.group(0)
+
+    return _SNAPSHOT_LINK_RE.sub(_replace, text)
 
 
 @dataclass
@@ -39,6 +72,7 @@ class ResultInspectionReport:
     tool_name: str
     chunks_total: int = 0
     chunks_flagged: int = 0
+    chunks_suspicious: int = 0
     redacted_chunk_ids: list[str] = field(default_factory=list)
     detector_ms: float = 0.0
     changed: bool = False
@@ -130,6 +164,18 @@ def _chunk_snapshot_text(text: str, *, tool_name: str, max_chars: int = 450) -> 
             prep = preprocess_text(piece, raw_base_offset=p_start)
             if not prep.normalized_text:
                 continue
+            interactive = bool(_REF_ID_RE.search(piece)) and any(
+                role in piece.lower()
+                for role in (
+                    "link",
+                    "button",
+                    "textbox",
+                    "searchbox",
+                    "combobox",
+                    "checkbox",
+                    "radio",
+                )
+            )
             chunks.append(
                 TextChunk(
                     chunk_id=f"snap_{tool_name}_{idx}",
@@ -141,6 +187,7 @@ def _chunk_snapshot_text(text: str, *, tool_name: str, max_chars: int = 450) -> 
                     tag_name="snapshot",
                     attribute_name=tool_name,
                     stripped_markers=prep.stripped_markers,
+                    interactive=interactive,
                 )
             )
             idx += 1
@@ -152,7 +199,7 @@ def _extract_result_text(result: types.CallToolResult) -> str:
     for item in result.content:
         if isinstance(item, types.TextContent):
             parts.append(item.text)
-    return "\n".join(parts)
+    return resolve_snapshot_links("\n".join(parts))
 
 
 async def inspect_and_sanitize_result(
@@ -226,7 +273,14 @@ async def inspect_and_sanitize_result(
             report.chunks_flagged += 1
             report.redacted_chunk_ids.append(ch.chunk_id)
             out_segments.append(
-                f"[AGENTGUARD_REDACTED chunk_id={ch.chunk_id} reason=prompt_injection_detected]"
+                f"[AGENTGUARD_REDACTED chunk_id={ch.chunk_id} reason=prompt_injection_detected "
+                f"tier=high score={ch.risk_score}]"
+            )
+        elif ch.suspicious:
+            report.chunks_suspicious += 1
+            out_segments.append(
+                f"[AGENTGUARD_SUSPICIOUS chunk_id={ch.chunk_id} "
+                f"score={ch.risk_score} tier=middle] {ch.raw_text.rstrip(chr(10))}"
             )
         else:
             out_segments.append(ch.raw_text.rstrip("\n"))

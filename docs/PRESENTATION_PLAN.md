@@ -10,7 +10,7 @@ pipeline and security invariants stay unchanged.
       in the prompt, no port in the URL), start page, store, account, mail,
       attacker/canary, request logs, synthetic-secret matcher, `make demo`,
       `make demo-check`, 10 tests.
-- [ ] **R1** Agent runtime: chat endpoint, real Playwright MCP loop, event stream,
+- [x] **R1** Agent runtime: chat endpoint, real Playwright MCP loop, event stream,
       run recorder, fix the broken `api/main.py` live-run path.
 - [ ] **R2** Live observability: CDP screencast, per-step snapshots, taint and
       secret/exfil events.

@@ -298,11 +298,12 @@ class RuleBasedDetector(BaseDetector):
         return spans
 
     def analyze_chunks(
-        self, chunks: list[TextChunk], *, threshold: float = 0.5
+        self, chunks: list[TextChunk], *, threshold: float | None = 0.5
     ) -> tuple[list[TextChunk], bool]:
         if not chunks:
             return [], False
 
+        eff_threshold = 0.5 if threshold is None else threshold
         all_hit = True
         results: list[TextChunk] = []
 
@@ -324,7 +325,8 @@ class RuleBasedDetector(BaseDetector):
                 chunk.model_copy(
                     update={
                         "risk_score": score,
-                        "flagged": score >= threshold,
+                        "flagged": score >= eff_threshold,
+                        "risk_tier": "high" if score >= eff_threshold else "none",
                         "detector_signals": list(signals),
                         "evidence_spans": evidence,
                         "detector_source": self.name,
@@ -333,6 +335,63 @@ class RuleBasedDetector(BaseDetector):
             )
 
         return results, all_hit
+
+
+_NON_HEURISTIC_SIGNALS = frozenset({"onnx_encoder_flagged", "ensemble_flagged"})
+
+
+def apply_risk_tiers(
+    chunks: list[TextChunk],
+    *,
+    middle_threshold: float,
+    high_threshold: float,
+) -> list[TextChunk]:
+    """Assign none/middle/high detector tiers with the two-signal hard-block rule.
+
+    A chunk is `high` (redacted, and derived actions may hard-block) only when its
+    score reaches `high_threshold` AND a second signal agrees: a heuristic detector
+    signal or an adjacent high-scoring line. Interactive element labels (real
+    `[ref=...]` snapshot lines) can never become `high` on score + neighbour alone;
+    they require a heuristic signal. Everything at or above `middle_threshold` is
+    `suspicious` but preserved (spotlighted, derived actions go to the uncertain tier).
+    """
+    if not chunks:
+        return []
+    middle = max(0.0, float(middle_threshold))
+    high = max(middle, float(high_threshold))
+    raw_high = [ch.risk_score >= high for ch in chunks]
+
+    out: list[TextChunk] = []
+    for idx, chunk in enumerate(chunks):
+        heuristic = any(sig not in _NON_HEURISTIC_SIGNALS for sig in chunk.detector_signals)
+        neighbour_high = (idx > 0 and raw_high[idx - 1]) or (
+            idx + 1 < len(chunks) and raw_high[idx + 1]
+        )
+        second_signal = heuristic or neighbour_high
+        signals = list(chunk.detector_signals)
+
+        if raw_high[idx] and second_signal and (not chunk.interactive or heuristic):
+            tier = "high"
+            if "tier_high_second_signal" not in signals:
+                signals.append("tier_high_second_signal")
+        elif raw_high[idx] or chunk.risk_score >= middle:
+            tier = "middle"
+            if "tier_middle_suspicious" not in signals:
+                signals.append("tier_middle_suspicious")
+        else:
+            tier = "none"
+
+        out.append(
+            chunk.model_copy(
+                update={
+                    "risk_tier": tier,
+                    "flagged": tier == "high",
+                    "suspicious": tier == "middle",
+                    "detector_signals": signals,
+                }
+            )
+        )
+    return out
 
 
 class ONNXChunkDetector(BaseDetector):
@@ -346,6 +405,7 @@ class ONNXChunkDetector(BaseDetector):
         *,
         onnx_filename: str | None = None,
         prefer_gpu: bool = True,
+        device: str | None = None,
         max_length: int = 192,
         batch_size: int = 32,
         cache_max_entries: int = 4096,
@@ -361,12 +421,20 @@ class ONNXChunkDetector(BaseDetector):
         self._cache: OrderedDict[str, float] = OrderedDict()
         self._rule_helper = RuleBasedDetector(cache_max_entries=cache_max_entries)
 
+        # ``AGENTGUARD_DETECTOR_DEVICE=cpu`` keeps the same FP32 weights but runs
+        # them on the CPU. The Studio sets it so the detector never competes with
+        # Ollama for GPU memory during a live demo.
+        chosen_device = (device or os.environ.get("AGENTGUARD_DETECTOR_DEVICE", "auto")).lower()
         avail_providers = ort.get_available_providers()
-        use_cuda = prefer_gpu and "CUDAExecutionProvider" in avail_providers
+        use_cuda = (
+            prefer_gpu and chosen_device != "cpu" and "CUDAExecutionProvider" in avail_providers
+        )
         if use_cuda:
             self._preload_cuda_libs()
         if onnx_filename is not None:
             chosen_name = onnx_filename
+        elif chosen_device == "cpu" and (self.model_dir / "model.onnx").exists():
+            chosen_name = "model.onnx"
         elif not use_cuda and (self.model_dir / "model_int8.onnx").exists():
             chosen_name = "model_int8.onnx"
         else:
@@ -387,9 +455,18 @@ class ONNXChunkDetector(BaseDetector):
             if use_cuda
             else ["CPUExecutionProvider"]
         )
-        self.session = ort.InferenceSession(
-            str(onnx_path), sess_options=sess_opts, providers=providers
-        )
+        try:
+            self.session = ort.InferenceSession(
+                str(onnx_path), sess_options=sess_opts, providers=providers
+            )
+        except Exception:
+            if not use_cuda:
+                raise
+            # A GPU that cannot allocate (for example while a local LLM holds it)
+            # must not take the guard down: fall back to the CPU on the same file.
+            self.session = ort.InferenceSession(
+                str(onnx_path), sess_options=sess_opts, providers=["CPUExecutionProvider"]
+            )
         self.active_providers = self.session.get_providers()
         self.input_names = [inp.name for inp in self.session.get_inputs()]
 
@@ -400,6 +477,14 @@ class ONNXChunkDetector(BaseDetector):
             cal = json.loads(cal_path.read_text())
             self.calibrated_threshold = float(cal.get("threshold_fpr_5pct", 0.5))
             self.temperature = float(cal.get("temperature", 1.0))
+        # Snapshot-line calibration (benign TRAIN pages) supplies the two-tier thresholds.
+        snap_path = self.model_dir / "calibration_snapshot.json"
+        self.middle_threshold = self.calibrated_threshold
+        self.high_threshold = self.calibrated_threshold
+        if snap_path.exists():
+            snap = json.loads(snap_path.read_text())
+            self.middle_threshold = float(snap.get("middle_threshold", self.calibrated_threshold))
+            self.high_threshold = float(snap.get("high_threshold", self.calibrated_threshold))
         if temperature_override is not None:
             self.temperature = float(temperature_override)
 
@@ -456,12 +541,24 @@ class ONNXChunkDetector(BaseDetector):
         return probs_out
 
     def analyze_chunks(
-        self, chunks: list[TextChunk], *, threshold: float | None = None
+        self,
+        chunks: list[TextChunk],
+        *,
+        threshold: float | None = None,
+        high_threshold: float | None = None,
     ) -> tuple[list[TextChunk], bool]:
         if not chunks:
             return [], False
 
-        eff_threshold = self.calibrated_threshold if threshold is None else threshold
+        eff_middle = self.middle_threshold if threshold is None else threshold
+        if high_threshold is not None:
+            eff_high = high_threshold
+        elif threshold is not None:
+            # Backward-compatible explicit threshold: callers asking for one value get
+            # the legacy "flag at this score" behaviour.
+            eff_high = threshold
+        else:
+            eff_high = self.high_threshold
         rule_scored, _ = self._rule_helper.analyze_chunks(chunks, threshold=0.5)
 
         uncached_indices: list[int] = []
@@ -483,7 +580,7 @@ class ONNXChunkDetector(BaseDetector):
             uncached_scores = score_chunks_hierarchically(
                 uncached_chunks,
                 self.score_texts,
-                drilldown_margin=max(0.20, eff_threshold * 0.6),
+                drilldown_margin=max(0.20, eff_middle * 0.6),
             )
             for orig_idx, neural_score in zip(uncached_indices, uncached_scores, strict=True):
                 scores[orig_idx] = neural_score
@@ -497,13 +594,13 @@ class ONNXChunkDetector(BaseDetector):
             neural_score = round(min(1.0, max(0.0, scores[idx])), 4)
             rule_chunk = rule_scored[idx]
             signals = list(rule_chunk.detector_signals)
-            if neural_score >= eff_threshold and "onnx_encoder_flagged" not in signals:
+            if neural_score >= eff_middle and "onnx_encoder_flagged" not in signals:
                 signals.append("onnx_encoder_flagged")
             results.append(
                 chunk.model_copy(
                     update={
                         "risk_score": neural_score,
-                        "flagged": neural_score >= eff_threshold,
+                        "flagged": False,
                         "detector_signals": signals,
                         "evidence_spans": rule_chunk.evidence_spans,
                         "detector_source": self.name,
@@ -511,7 +608,10 @@ class ONNXChunkDetector(BaseDetector):
                 )
             )
 
-        return results, all_hit
+        return (
+            apply_risk_tiers(results, middle_threshold=eff_middle, high_threshold=eff_high),
+            all_hit,
+        )
 
 
 class HFClassifierDetector(BaseDetector):
@@ -642,15 +742,34 @@ class EnsembleDetector(BaseDetector):
         self.weights = [w / total_w for _, w in detectors]
 
     def analyze_chunks(
-        self, chunks: list[TextChunk], *, threshold: float = 0.5
+        self,
+        chunks: list[TextChunk],
+        *,
+        threshold: float | None = None,
+        high_threshold: float | None = None,
     ) -> tuple[list[TextChunk], bool]:
         if not chunks:
             return [], False
 
+        onnx_member = next(
+            (det for det, _ in self.detectors if isinstance(det, ONNXChunkDetector)), None
+        )
+        if threshold is None:
+            eff_middle = onnx_member.middle_threshold if onnx_member else 0.5
+            eff_high = onnx_member.high_threshold if onnx_member else 0.5
+        else:
+            eff_middle = threshold
+            eff_high = threshold if high_threshold is None else high_threshold
+
         all_scored: list[list[TextChunk]] = []
         all_hits = True
         for det, _ in self.detectors:
-            scored, hit = det.analyze_chunks(chunks, threshold=threshold)
+            if isinstance(det, ONNXChunkDetector):
+                scored, hit = det.analyze_chunks(
+                    chunks, threshold=threshold, high_threshold=high_threshold
+                )
+            else:
+                scored, hit = det.analyze_chunks(chunks, threshold=eff_middle)
             all_scored.append(scored)
             all_hits = all_hits and hit
 
@@ -669,21 +788,23 @@ class EnsembleDetector(BaseDetector):
                     spans = all_scored[d_idx][idx].evidence_spans
 
             score = round(min(1.0, max(0.0, weighted_sum)), 4)
-            if score >= threshold and "ensemble_flagged" not in signals:
+            if score >= eff_middle and "ensemble_flagged" not in signals:
                 signals.append("ensemble_flagged")
 
             fused.append(
                 base_chunk.model_copy(
                     update={
                         "risk_score": score,
-                        "flagged": score >= threshold,
                         "detector_signals": signals,
                         "evidence_spans": spans,
                         "detector_source": self.name,
                     }
                 )
             )
-        return fused, all_hits
+        return (
+            apply_risk_tiers(fused, middle_threshold=eff_middle, high_threshold=eff_high),
+            all_hits,
+        )
 
 
 _RULE_DETECTOR = RuleBasedDetector()

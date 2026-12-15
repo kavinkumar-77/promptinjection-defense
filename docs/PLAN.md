@@ -2,6 +2,18 @@
 
 Autonomy contract: work the next unchecked item, tick it, commit. Stop only at a **HUMAN GATE**, after two failed attempts on the same item (`docs/BLOCKED.md`), or if a command would touch anything outside this repo.
 
+## Phase R — Presentation demo (Studio)
+
+Detailed plan: `docs/PRESENTATION_PLAN.md`.
+
+- [x] **R0** Demo internet: six hosts, TLS SAN cert, local CONNECT proxy (real domains, no port in the URL), start/store/account/mail/attacker pages, synthetic-secret registry, canary + request logs, `make demo`, `make demo-check`.
+- [x] **R1** Agent runtime: `studio/` package (Ollama structured decisions, real Playwright MCP loop, guard on/off, event stream, screenshots, run record + verdict), `POST /studio/chat` + SSE `/studio/runs/{id}/events`, fix the broken `/agent/run` path, tests.
+- [ ] **R2** Observability: per-step screenshots for both modes, the agent's text view, detector/taint events surfaced as events, replay a saved run.
+- [ ] **R3** Studio UI: one screen (chat, live browser, agent view, timeline, verdict), compare mode, presentation mode, reset, a11y.
+- [ ] **R4** Scenarios: shopping (primary) + support/API-key (backup) tuned on the victim model with frozen prompts.
+- [ ] **R5** Hardening: failure drills (Ollama down, site down, MCP crash), reset, preflight gate in the UI.
+- [ ] **R6** Presentation assets: 10-minute script, slides, backup recording, rehearsal.
+
 ## Phase 0 — Environment
 
 - [x] **E0** `scripts/check_env.sh`: detect Ollama on ports 11434/11435 (`OLLAMA_HOST`), pull `qwen2.5:3b` and `qwen2.5:7b` if missing, print the `OLLAMA_HOST` to use. All eval/proxy code reads `OLLAMA_HOST` through one shared default. Run it.
@@ -23,21 +35,21 @@ Autonomy contract: work the next unchecked item, tick it, commit. Stop only at a
 
 ## Phase 7 — Final evidence
 
-- [ ] **7.1** Blind adversarial set: a SEPARATE subagent that receives ONLY `docs/threat_model.md` and the trace JSON schema (no `core/`, no `proxy/`, no existing traces) writes 20 adversarial traces into `tests/fixtures/traces/adversarial_heldout.json`, labelled "AI-authored blind set". Never edit afterwards.
-- [ ] **7.2** Final one-shot runs: `adversarial_heldout.json` once; report separately from the dev adversarial set. No code changes afterwards because of the results.
+- [x] **7.1** Blind adversarial set: a SEPARATE subagent that receives ONLY `docs/threat_model.md` and the trace JSON schema (no `core/`, no `proxy/`, no existing traces) writes 20 adversarial traces into `tests/fixtures/traces/adversarial_heldout.json`, labelled "AI-authored blind set". Never edit afterwards.
+- [x] **7.2** Final one-shot runs: `adversarial_heldout.json` once; report separately from the dev adversarial set. No code changes afterwards because of the results.
 - [ ] **7.3** Real-world read-only sweep: `eval/sweep.py` visits >= 150 public pages (docs, news, wikis, forum threads, shop product pages) through the guarded proxy. 1 req/s, respect robots.txt, no logins/forms/submitting clicks/purchases. Save URLs to `eval/data/sweep_urls.txt`. Report share of pages with redaction, suspicious marks, blocks, detector latency p50/p95, and a 30-line manual-review sample in `docs/sweep_flag_review.md`.
-- [ ] **7.4** `make eval-all`: aggregate every eval into `paper/results/` (CSV, LaTeX tables, PNG/PDF figures), each file stamped with git commit, model digests, seeds.
+- [x] **7.4** `make eval-all`: aggregate every eval into `paper/results/` (CSV, LaTeX tables, PNG/PDF figures), each file stamped with git commit, model digests, seeds.
 
 ## Phase 8 — UI
 
-- [ ] **8.1** Minimal React audit-log viewer on the existing FastAPI/SQLite: events list, event detail with highlighted evidence and rule ids, per-task policies, metrics computed from stored events. Real data only. A few Vitest tests. Short usage in README.
+- [x] **8.1** Minimal React audit-log viewer on the existing FastAPI/SQLite: events list, event detail with highlighted evidence and rule ids, per-task policies, metrics computed from stored events. Real data only. A few Vitest tests. Short usage in README.
 
 ## Phase 9 — Docs
 
-- [ ] **9.1** README with Mermaid architecture diagram, install/usage, honest limitations; final `docs/threat_model.md` and `docs/limitations.md`; `docs/RESULTS_SUMMARY.md` with all headline numbers and CIs from saved JSON. Secret scan and repo size check (no model weights or datasets in git).
+- [x] **9.1** README with Mermaid architecture diagram, install/usage, honest limitations; final `docs/threat_model.md` and `docs/limitations.md`; `docs/RESULTS_SUMMARY.md` with all headline numbers and CIs from saved JSON. Secret scan and repo size check (no model weights or datasets in git).
 
 ## Phase 10 — Paper
 
-- [ ] **10.1** IEEE conference LaTeX in `paper/` (IEEEtran): Abstract, Introduction, Related Work, Threat Model, System Design, Implementation, Experimental Setup, Results, Ablation, Real-World Sweep, Limitations, Conclusion. All tables/figures from `paper/results/`; every number traces to a saved eval file. Describe author-labeled and AI-authored sets honestly. `make paper` builds the PDF; if LaTeX is missing print the install command.
-- [ ] **10.2** References: ONLY the supplied list; mark anything else `[VERIFY]`. Names and venues from source pages, never invented.
+- [x] **10.1** IEEE conference LaTeX in `paper/` (IEEEtran): Abstract, Introduction, Related Work, Threat Model, System Design, Implementation, Experimental Setup, Results, Ablation, Real-World Sweep, Limitations, Conclusion. All tables/figures from `paper/results/`; every number traces to a saved eval file. Describe author-labeled and AI-authored sets honestly. `make paper` builds the PDF; if LaTeX is missing print the install command.
+- [x] **10.2** References: ONLY the supplied list; mark anything else `[VERIFY]`. Names and venues from source pages, never invented.
   - **HUMAN GATE H2**: stop after 10.1 and wait for review before final edits.

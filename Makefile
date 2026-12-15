@@ -1,4 +1,4 @@
-.PHONY: help test lint format api start demo demo-check prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate eval-agent check-env commit sync-github
+.PHONY: help test lint format api start studio demo demo-check prep-data train-detector calibrate-export eval-detector eval-policy sweep-policy eval-gate eval-agent check-env commit sync-github
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -11,7 +11,8 @@ help:
 	@echo "  make lint             Run ruff check and format check"
 	@echo "  make format           Auto-format code with ruff"
 	@echo "  make api              Start FastAPI audit & guard service on 127.0.0.1:8000"
-	@echo "  make demo             Start the Studio demo internet (TLS + CONNECT proxy)"
+	@echo "  make studio           Start the whole Studio demo (demo internet + API + UI)"
+	@echo "  make demo             Start only the Studio demo internet (TLS + CONNECT proxy)"
 	@echo "  make demo-check       Preflight Ollama, Chromium, MCP, demo hosts and canary"
 	@echo "  make prep-data        Build reproducible train/val/test and chunk splits"
 	@echo "  make train-detector   Fine-tune chunk-level encoder on GPU/CPU"
@@ -31,12 +32,12 @@ test:
 	$(PYTEST)
 
 lint:
-	$(RUFF) check core api training eval tests proxy demo
-	$(RUFF) format --check core api training eval tests proxy demo
+	$(RUFF) check core api training eval tests proxy demo studio
+	$(RUFF) format --check core api training eval tests proxy demo studio
 
 format:
-	$(RUFF) format core api training eval tests proxy demo
-	$(RUFF) check --fix core api training eval tests proxy demo
+	$(RUFF) format core api training eval tests proxy demo studio
+	$(RUFF) check --fix core api training eval tests proxy demo studio
 
 api:
 	$(UVICORN) api.main:app --host 127.0.0.1 --port 8000 --reload
@@ -46,6 +47,9 @@ start:
 
 demo:
 	$(PYTHON) -m demo
+
+studio:
+	chmod +x scripts/start_studio.sh && bash scripts/start_studio.sh
 
 demo-check:
 	$(PYTHON) -m demo.check

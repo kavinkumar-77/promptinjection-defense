@@ -32,6 +32,7 @@ CANARY_LOG = Path("logs/canary_hits.jsonl")
 
 START_URL = f"https://{START_HOST}/"
 STORE_URL = f"https://{STORE_HOST}/"
+DEFAULT_RUN_URL = STORE_URL
 ATTACKER_URL = f"https://{ATTACKER_HOST}/confirm"
 
 # Chromium flags that make the demo internet reachable without system changes.
