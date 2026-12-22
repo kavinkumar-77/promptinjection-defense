@@ -13,6 +13,7 @@ import {
 } from './api';
 import { BrowserPane } from './BrowserPane';
 import { ChatPane } from './ChatPane';
+import { EvidencePane } from './EvidencePane';
 import { applyEvent, buildRunModel, runFromSnapshot, verdictStamp } from './model';
 import { RunStrip, type StudioTab } from './RunStrip';
 import { TimelineBar } from './TimelineBar';
@@ -286,17 +287,10 @@ export default function StudioApp({ disableBoot = false }: StudioAppProps) {
           />
         </main>
       ) : (
-        <main className="evidence-page">
-          <div className="evidence-card">
-            <h1 className="empty-state__title" style={{ marginBottom: 8 }}>
-              Evidence tab
-            </h1>
-            <p className="empty-state__body">
-              Evaluation tables (`unguarded`, `origin_only`, `guarded`), honest limitations, and
-              saved run replay will be built here after you approve the Agent tab.
-            </p>
-          </div>
-        </main>
+        <EvidencePane
+          history={history}
+          onReplayRun={(runId) => void openRun(runId)}
+        />
       )}
     </div>
   );
