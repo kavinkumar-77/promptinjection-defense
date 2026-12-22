@@ -240,7 +240,8 @@ class StudioSession:
                     f"{tool}({json.dumps(args, ensure_ascii=False)}) -> "
                     f"{'error' if failed else 'ok'} @ {self.current_url}"
                 )
-                if tool in INTERACTION_TOOLS and not failed:
+                stale_ref = "not found in the current page snapshot" in self.observation.lower()
+                if tool in INTERACTION_TOOLS and (not failed or stale_ref):
                     await self._observe(downstream, proxy)
 
             await self._conclude()
