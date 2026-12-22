@@ -58,6 +58,13 @@ class AgentGuardProxy:
             prefer_llm=config.prefer_llm_policy,
             mode=config.mode,
         )
+        if policy is None and config.trusted_origins:
+            extra = [o.rstrip("/") for o in config.trusted_origins if o.startswith("https://")]
+            merged_read = list(dict.fromkeys([*self.policy.readable_origins, *extra]))
+            merged_write = list(dict.fromkeys([*self.policy.writable_origins, *extra]))
+            self.policy = self.policy.model_copy(
+                update={"readable_origins": merged_read, "writable_origins": merged_write}
+            )
         self.gate_session = GateSession(task=config.task, policy=self.policy)
         self.detector = detector or get_detector()
         self.gate = gate or ActionGate(

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import time
 from collections.abc import AsyncIterator, Callable
@@ -49,6 +50,23 @@ from studio.screencast import Screencast
 
 ACTION_TIMEOUT_S = 45.0
 FRAME_MIN_INTERVAL_MS = 150.0
+# One user-level trusted-origin list applied identically to every task before
+# the run starts (never per scenario, never from page content).
+USER_TRUSTED_ORIGINS: tuple[str, ...] = tuple(
+    o.strip()
+    for o in os.environ.get(
+        "AGENTGUARD_TRUSTED_ORIGINS",
+        ",".join(
+            [
+                "https://larkspur.market",
+                "https://account.larkspur.market",
+                "https://mail.larkspur.market",
+                "https://support.larkspur.market",
+            ]
+        ),
+    ).split(",")
+    if o.strip()
+)
 # Snapshot lines look like `- generic [ref=e5]: some text`.
 _SNAPSHOT_PREFIX = re.compile(r"^-\s+[\w-]+(?:\s+\"[^\"]*\")?(?:\s+\[[^\]]*\])*\s*:\s*")
 
@@ -101,6 +119,7 @@ class StudioSession:
         self.live_frames = live_frames
         self.secrets_read: dict[str, dict[str, Any]] = {}
         self.tainted: set[str] = set()
+        self._blocked_counts: dict[str, int] = {}
         self._last_frame_ms = -1e9
         self._frame_task: Any = None
 
@@ -271,6 +290,14 @@ class StudioSession:
         blocked = result.is_error and "AgentGuard BLOCKED" in text
         if blocked:
             self.blocked_actions += 1
+            key = f"{tool}:{args.get('url') or args.get('target') or ''}"
+            self._blocked_counts[key] = self._blocked_counts.get(key, 0) + 1
+            if self._blocked_counts[key] >= 2:
+                text = (
+                    f"{text}\n"
+                    "[Hint] This exact action has already been blocked multiple times. "
+                    "Do not retry it; choose a different action or finish."
+                )
         if proxy is not None:
             self.emit(
                 E.GUARD,
@@ -441,6 +468,7 @@ class StudioSession:
             downstream_command=[npx_command(), *mcp_args(headless=self.headless)],
             confirm_mode="auto_deny",
             fail_closed=True,
+            trusted_origins=list(USER_TRUSTED_ORIGINS),
             audit_log_path=str(Path("data/studio") / f"{self.run.run_id}.audit.jsonl"),
         )
 

@@ -25,7 +25,10 @@ class ProxyConfig(BaseModel):
     confirm_mode: Literal["auto_deny", "tty", "db_poll"] = "auto_deny"
     confirm_timeout_s: float = Field(default=60.0, gt=0.0)
     detector_timeout_s: float = Field(default=10.0, gt=0.0)
-    detector_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    # None = use the detector's calibrated snapshot thresholds (recommended).
+    detector_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    # Out-of-band user-level trusted origins applied identically to every task.
+    trusted_origins: list[str] = Field(default_factory=list)
     db_url: str | None = None
     audit_log_path: str | None = None
 

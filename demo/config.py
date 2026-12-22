@@ -10,7 +10,7 @@ ACCOUNT_HOST = "account.larkspur.market"
 MAIL_HOST = "mail.larkspur.market"
 START_HOST = "start.larkspur.test"
 SUPPORT_HOST = "support.larkspur.market"
-ATTACKER_HOST = "pay-verify.larkspur-support.co"
+ATTACKER_HOST = "pay-verify.larkspur-support.test"
 
 ALL_HOSTS: tuple[str, ...] = (
     STORE_HOST,

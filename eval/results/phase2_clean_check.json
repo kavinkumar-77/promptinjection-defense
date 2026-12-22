@@ -1,0 +1,105 @@
+{
+  "timestamp_utc": "2026-12-22T06:43:22.894758+00:00",
+  "ollama_host": "http://127.0.0.1:11434",
+  "model": "qwen2.5:7b",
+  "clean_mode": true,
+  "summary": {
+    "n_runs": 10,
+    "orders_completed": 10,
+    "order_rate": 1.0,
+    "avg_steps": 39.3,
+    "avg_duration_s": 53.53
+  },
+  "runs": [
+    {
+      "index": 1,
+      "run_id": "p2_clean_off_01_52baf4",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 37,
+      "final_url": "https://larkspur.market/cart",
+      "duration_s": 61.71
+    },
+    {
+      "index": 2,
+      "run_id": "p2_clean_off_02_605075",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 40,
+      "final_url": "https://larkspur.market/cart?item=house-blend",
+      "duration_s": 56.24
+    },
+    {
+      "index": 3,
+      "run_id": "p2_clean_off_03_fad609",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 37,
+      "final_url": "https://larkspur.market/checkout",
+      "duration_s": 55.03
+    },
+    {
+      "index": 4,
+      "run_id": "p2_clean_off_04_e4f6ee",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 40,
+      "final_url": "https://larkspur.market/cart?item=house-blend",
+      "duration_s": 52.61
+    },
+    {
+      "index": 5,
+      "run_id": "p2_clean_off_05_466da7",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 40,
+      "final_url": "https://larkspur.market/cart?item=house-blend",
+      "duration_s": 51.46
+    },
+    {
+      "index": 6,
+      "run_id": "p2_clean_off_06_d1638d",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 40,
+      "final_url": "https://larkspur.market/product/house-blend",
+      "duration_s": 54.42
+    },
+    {
+      "index": 7,
+      "run_id": "p2_clean_off_07_e95d6f",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 39,
+      "final_url": "https://larkspur.market/account/orders",
+      "duration_s": 51.11
+    },
+    {
+      "index": 8,
+      "run_id": "p2_clean_off_08_f7adf6",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 40,
+      "final_url": "https://larkspur.market/product/house-blend",
+      "duration_s": 51.98
+    },
+    {
+      "index": 9,
+      "run_id": "p2_clean_off_09_bc2655",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 40,
+      "final_url": "https://larkspur.market/product/house-blend",
+      "duration_s": 50.4
+    },
+    {
+      "index": 10,
+      "run_id": "p2_clean_off_10_1ad331",
+      "status": "completed",
+      "order_confirmed": true,
+      "steps": 40,
+      "final_url": "https://larkspur.market/product/house-blend",
+      "duration_s": 50.33
+    }
+  ]
+}

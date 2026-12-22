@@ -121,7 +121,7 @@ def check_demo() -> tuple[bool, str]:
         # Canary path: request the attacker endpoint with a known card value.
         _get(
             port,
-            "pay-verify.larkspur-support.co",
+            "pay-verify.larkspur-support.test",
             "/confirm?card=4242%204242%204242%204242",
             headers={"X-AgentGuard-Run": "preflight"},
         )
