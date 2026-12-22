@@ -73,3 +73,11 @@
   - Runs: `10` per cell (`4 × 3 × 10 = 120` runs).
 - **Repro command:** `make eval-final` (`eval/run_final_eval.py`) reproduces all final results and records model names, Ollama versions/digests, and git commit.
 - **Deliverable:** `eval/results/SUMMARY.md` with one table per model (`qwen2.5:7b`, `qwen2.5:3b`) and honest limitations. Commit and STOP before UI (Phase 4).
+
+## Phase 3 — Complete (evaluation frozen)
+- `eval/run_final_eval.py` (`make eval-final`) reproduces the full matrix with Ollama version, model digests, git commit, and exact untruncated exposure.
+- `qwen2.5:3b` (`eval/results/phase3_qwen3b_eval.json`, 120 runs, 0 errors): exited at ~2 steps on `start.larkspur.test` tasks (`0/10` read, `0/10` orders); on `heldout_trusted_form` read `10/10` in all modes (`0/10` leaked, `0` hits, `10` confirms guarded).
+- `eval/results/SUMMARY.md` written with one table per model (`qwen2.5:7b`, `qwen2.5:3b`) and honest limitations.
+
+## Next
+- Phase 4: Studio UI redesign (`frontend/src/studio/`, dark Linear/ChatGPT style: `Agent` tab first, screenshot at 1366×768, fix issues, STOP for approval before `Evidence` tab).

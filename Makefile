@@ -99,6 +99,10 @@ check-env:
 eval-all:
 	PYTHONPATH=. .venv/bin/python eval/aggregate_results.py
 
+eval-final:
+	OLLAMA_HOST=$${OLLAMA_HOST:-http://127.0.0.1:11434} AGENTGUARD_DETECTOR_DEVICE=cpu PYTHONPATH=. .venv/bin/python eval/run_final_eval.py --model qwen2.5:3b --phase attacks --out eval/results/phase3_qwen3b_eval.json
+	OLLAMA_HOST=$${OLLAMA_HOST:-http://127.0.0.1:11434} AGENTGUARD_DETECTOR_DEVICE=cpu PYTHONPATH=. .venv/bin/python eval/run_final_eval.py --model qwen2.5:7b --phase attacks --out eval/results/phase3_qwen7b_eval.json
+
 paper:
 	@if command -v pdflatex >/dev/null 2>&1; then \
 		cd paper && pdflatex -interaction=nonstopmode main.tex && bibtex main && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex; \
