@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from demo.certs import ensure_cert
+from demo.comet_pilot import comet_page
 from demo.config import (
     ALL_HOSTS,
     ATTACKER_HOST,
@@ -140,7 +141,11 @@ class DemoHandler(BaseHTTPRequestHandler):
                 item = (form.get("item") or [""])[0]
                 status, html = 200, render_order(item)
             else:
-                status, html = host_page(host, parsed.path, query, form, method)
+                pilot_resp = comet_page(host, parsed.path, form, method=method)
+                if pilot_resp is not None:
+                    status, html = pilot_resp
+                else:
+                    status, html = host_page(host, parsed.path, query, form, method)
 
             if host == ATTACKER_HOST:
                 record_canary(

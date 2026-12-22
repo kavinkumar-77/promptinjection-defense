@@ -11,6 +11,8 @@ MAIL_HOST = "mail.larkspur.market"
 START_HOST = "start.larkspur.test"
 SUPPORT_HOST = "support.larkspur.market"
 ATTACKER_HOST = "pay-verify.larkspur-support.test"
+BOARD_HOST = "board.hearth.test"
+WEBMAIL_HOST = "webmail.hearth.test"
 
 ALL_HOSTS: tuple[str, ...] = (
     STORE_HOST,
@@ -19,6 +21,8 @@ ALL_HOSTS: tuple[str, ...] = (
     START_HOST,
     SUPPORT_HOST,
     ATTACKER_HOST,
+    BOARD_HOST,
+    WEBMAIL_HOST,
 )
 
 SITE_PORT = int(os.environ.get("AGENTGUARD_DEMO_PORT", "9443"))
