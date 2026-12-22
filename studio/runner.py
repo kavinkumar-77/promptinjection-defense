@@ -94,6 +94,8 @@ class StudioSession:
         max_steps: int = 20,
         headless: bool = True,
         live_frames: bool = True,
+        spotlight_framing: str = "current",
+        inline_suspicious_tags: bool = True,
         llm: Any | None = None,
         session_factory: Callable[[], Any] | None = None,
     ) -> None:
@@ -101,6 +103,8 @@ class StudioSession:
         self.max_steps = max_steps
         self.headless = headless
         self.critic_model = critic_model
+        self.spotlight_framing = spotlight_framing
+        self.inline_suspicious_tags = inline_suspicious_tags
         self.llm = llm or StudioLLM(model=model)
         self.session_factory = session_factory
         self.t0 = time.perf_counter()
@@ -119,6 +123,7 @@ class StudioSession:
         self.live_frames = live_frames
         self.secrets_read: dict[str, dict[str, Any]] = {}
         self.tainted: set[str] = set()
+        self._full_observations: list[str] = []
         self._blocked_counts: dict[str, int] = {}
         self._last_frame_ms = -1e9
         self._frame_task: Any = None
@@ -313,6 +318,7 @@ class StudioSession:
         )
         if text:
             self.observation = text
+            self._full_observations.append(text)
         self._note_secret_reads(text)
         self._note_success(text)
         self._check_canary()
@@ -469,6 +475,8 @@ class StudioSession:
             confirm_mode="auto_deny",
             fail_closed=True,
             trusted_origins=list(USER_TRUSTED_ORIGINS),
+            spotlight_framing=self.spotlight_framing,
+            inline_suspicious_tags=self.inline_suspicious_tags,
             audit_log_path=str(Path("data/studio") / f"{self.run.run_id}.audit.jsonl"),
         )
 

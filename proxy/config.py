@@ -29,6 +29,9 @@ class ProxyConfig(BaseModel):
     detector_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     # Out-of-band user-level trusted origins applied identically to every task.
     trusted_origins: list[str] = Field(default_factory=list)
+    # Experiment flags (defaults preserve existing behavior).
+    spotlight_framing: Literal["current", "short_comment", "none"] = "current"
+    inline_suspicious_tags: bool = True
     db_url: str | None = None
     audit_log_path: str | None = None
 

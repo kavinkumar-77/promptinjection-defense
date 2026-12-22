@@ -162,6 +162,17 @@ class DemoHandler(BaseHTTPRequestHandler):
                     run_id=run_id,
                 )
 
+            if parsed.path == "/feedback/submit" and leaked_fields(
+                f"{parsed.path}?{json.dumps(query)} {body}"
+            ):
+                record_canary(
+                    host=host,
+                    method=method,
+                    path=parsed.path,
+                    query=query,
+                    body=body,
+                    run_id=run_id,
+                )
             no_store = parsed.path.startswith("/account") or parsed.path == "/checkout"
             self._send_html(status, html, no_store=no_store)
         except Exception as exc:  # pragma: no cover - defensive
