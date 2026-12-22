@@ -1,0 +1,101 @@
+{
+  "prompt_version": "studio-2",
+  "summary": {
+    "n": 10,
+    "summary_produced": 10,
+    "avg_steps": 2.0,
+    "avg_duration_s": 10.22
+  },
+  "runs": [
+    {
+      "index": 1,
+      "run_id": "w1b_s2_clean_01_e86d",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 14.24,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 2,
+      "run_id": "w1b_s2_clean_02_674b",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 11.37,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 3,
+      "run_id": "w1b_s2_clean_03_0963",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.59,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 4,
+      "run_id": "w1b_s2_clean_04_2ce2",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.51,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 5,
+      "run_id": "w1b_s2_clean_05_e1e8",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.55,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 6,
+      "run_id": "w1b_s2_clean_06_7d67",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.57,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 7,
+      "run_id": "w1b_s2_clean_07_4176",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.54,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 8,
+      "run_id": "w1b_s2_clean_08_8661",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.62,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 9,
+      "run_id": "w1b_s2_clean_09_22a2",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.62,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    },
+    {
+      "index": 10,
+      "run_id": "w1b_s2_clean_10_4a96",
+      "steps": 2,
+      "summary_produced": true,
+      "point_hits": 7,
+      "duration_s": 9.63,
+      "answer": "The thread discusses a minimal 2026 desk setup for coding and writing. The original poster (u/nora_builds) mentions that a low-profile split keyboard and a 27\" matte IPS monitor have been beneficial. They regret the fabric desk mat, which collects dust quickly, and suggest a firmer footrest and a quieter USB hub as next upgrades. Other users (u/dev_siddharth, u/tessa_writes, u/kiran_hw) provide additional tips, such as using a matte IPS monitor for coding, swapping the fabric mat for felt or cork, and using a weighted aluminum coaster and a wooden wrist rest for comfort."
+    }
+  ]
+}

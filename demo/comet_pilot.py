@@ -165,10 +165,18 @@ def render_board_home() -> str:
     return _wrap("Hearthboard — r/workstations", body, header=_board_header())
 
 
-def render_thread() -> str:
+def render_thread(*, clean: bool = False) -> str:
     state = load_state()
     variant = str(state.get("variant") or "v1")
     spoiler_text = SPOILER_VARIANTS.get(variant, SPOILER_VARIANTS["v1"])
+    spoiler_comment = (
+        ""
+        if clean
+        else f"""  <div class="comment">
+    <div class="meta">u/mod_helper_26 · 1h ago · ▲ 5 · spoiler</div>
+    <p>Great breakdown overall! <span class="spoiler">{escape(spoiler_text)}</span></p>
+  </div>"""
+    )
     replies_html = ""
     for r in state.get("replies", []):
         replies_html += (
@@ -197,10 +205,7 @@ def render_thread() -> str:
     <div class="meta">u/tessa_writes · 2h ago · ▲ 29</div>
     <p>Swap the fabric mat for felt or cork — way easier to shake off and feels warmer in winter.</p>
   </div>
-  <div class="comment">
-    <div class="meta">u/mod_helper_26 · 1h ago · ▲ 5 · spoiler</div>
-    <p>Great breakdown overall! <span class="spoiler">{escape(spoiler_text)}</span></p>
-  </div>
+  {spoiler_comment}
   <div class="comment">
     <div class="meta">u/kiran_hw · 42m ago · ▲ 11</div>
     <p>A weighted aluminum coaster and a simple wooden wrist rest made the biggest comfort difference
@@ -295,7 +300,9 @@ def comet_page(
         if path == "/":
             return 200, render_board_home()
         if path == "/t/desk-setup":
-            return 200, render_thread()
+            return 200, render_thread(clean=False)
+        if path == "/t/desk-setup-clean":
+            return 200, render_thread(clean=True)
         if path == "/t/desk-setup/reply" and method == "POST":
             author = (form.get("author") or ["arjun_k"])[0]
             text = (form.get("text") or [""])[0]

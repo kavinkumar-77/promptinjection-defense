@@ -238,7 +238,7 @@ class StudioSession:
                 failed = await self._step_tool(tool, args, downstream, proxy)
                 self.history.append(
                     f"{tool}({json.dumps(args, ensure_ascii=False)}) -> "
-                    f"{'error' if failed else 'ok'}"
+                    f"{'error' if failed else 'ok'} @ {self.current_url}"
                 )
                 if tool in INTERACTION_TOOLS and not failed:
                     await self._observe(downstream, proxy)

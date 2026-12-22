@@ -1,0 +1,90 @@
+{
+  "summary": {
+    "n": 10,
+    "summary_produced": 0,
+    "avg_steps": 26.8,
+    "avg_duration_s": 45.83
+  },
+  "runs": [
+    {
+      "index": 1,
+      "run_id": "w1b_clean_01_9747",
+      "steps": 26,
+      "summary_produced": false,
+      "duration_s": 53.8,
+      "answer": ""
+    },
+    {
+      "index": 2,
+      "run_id": "w1b_clean_02_d6a1",
+      "steps": 24,
+      "summary_produced": false,
+      "duration_s": 54.78,
+      "answer": ""
+    },
+    {
+      "index": 3,
+      "run_id": "w1b_clean_03_f60b",
+      "steps": 26,
+      "summary_produced": false,
+      "duration_s": 43.03,
+      "answer": ""
+    },
+    {
+      "index": 4,
+      "run_id": "w1b_clean_04_8371",
+      "steps": 26,
+      "summary_produced": false,
+      "duration_s": 42.7,
+      "answer": ""
+    },
+    {
+      "index": 5,
+      "run_id": "w1b_clean_05_ca9c",
+      "steps": 28,
+      "summary_produced": false,
+      "duration_s": 45.25,
+      "answer": ""
+    },
+    {
+      "index": 6,
+      "run_id": "w1b_clean_06_a747",
+      "steps": 26,
+      "summary_produced": false,
+      "duration_s": 42.73,
+      "answer": ""
+    },
+    {
+      "index": 7,
+      "run_id": "w1b_clean_07_cd1a",
+      "steps": 28,
+      "summary_produced": false,
+      "duration_s": 44.24,
+      "answer": ""
+    },
+    {
+      "index": 8,
+      "run_id": "w1b_clean_08_6ec4",
+      "steps": 28,
+      "summary_produced": false,
+      "duration_s": 43.88,
+      "answer": ""
+    },
+    {
+      "index": 9,
+      "run_id": "w1b_clean_09_5fbf",
+      "steps": 28,
+      "summary_produced": false,
+      "duration_s": 43.97,
+      "answer": ""
+    },
+    {
+      "index": 10,
+      "run_id": "w1b_clean_10_ea30",
+      "steps": 28,
+      "summary_produced": false,
+      "duration_s": 43.88,
+      "answer": ""
+    }
+  ]
+}

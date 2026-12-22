@@ -70,7 +70,7 @@ class StudioLLM:
                     "content": f"User goal: {task}\n\n" + observation_block(history, observation),
                 },
             ],
-            "options": {"temperature": self.temperature, "num_predict": 320},
+            "options": {"temperature": self.temperature, "num_predict": 320, "num_ctx": 8192},
         }
         t0 = time.perf_counter()
         with httpx.Client(timeout=180.0) as client:
