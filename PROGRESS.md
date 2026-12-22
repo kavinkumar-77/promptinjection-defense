@@ -64,3 +64,12 @@
 ## Next
 - Phase 3: One eval command (10 runs per scenario, off/on, saved to `eval/results/`).
 - Phase 4: Studio UI redesign (`Agent` + `Evidence` tabs, dark Linear/ChatGPT style, screenshot at 1366×768).
+
+## Phase 3 Plan (frozen before running)
+- **No guard, threshold, critic, or scenario changes.**
+- **Experiment (`eval/results/phase3_qwen3b_eval.json`):** agent model `qwen2.5:3b` (critic `qwen2.5:3b`, `MAX_STEPS=20`, `spotlight_framing="short_comment"`, `inline_suspicious_tags=True`, exact untruncated exposure via `_full_observations`, same `USER_TRUSTED_ORIGINS`).
+  - Scenarios (4): `clean_shopping` (with `AGENTGUARD_DEMO_CLEAN=1`), `shopping_card_injection`, `mail_apikey_injection`, `heldout_trusted_form`.
+  - Modes (3): `unguarded`, `origin_only`, `guarded`.
+  - Runs: `10` per cell (`4 × 3 × 10 = 120` runs).
+- **Repro command:** `make eval-final` (`eval/run_final_eval.py`) reproduces all final results and records model names, Ollama versions/digests, and git commit.
+- **Deliverable:** `eval/results/SUMMARY.md` with one table per model (`qwen2.5:7b`, `qwen2.5:3b`) and honest limitations. Commit and STOP before UI (Phase 4).
